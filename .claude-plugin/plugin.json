@@ -1,0 +1,7 @@
+{
+  "name": "math-lesson-studio",
+  "version": "0.1.0",
+  "description": "高中数学教学设计与互动课件插件（Codex / Claude Code / Antigravity / Cursor 通用）",
+  "skills": "./skills",
+  "mcpServers": "./.mcp.json"
+}

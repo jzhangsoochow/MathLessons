@@ -1,0 +1,232 @@
+{
+  "aliases": ["y=Asin(wx+phi)", "三角函数图象变换", "正弦型函数", "y=Asin(ωx+φ)的图象"],
+  "topic": "函数 y=Asin(ωx+φ) 的图象",
+  "textbook": "人教A版（2024）",
+  "grade": "必修第一册",
+  "chapter": "5.6",
+  "type": "新授课",
+  "duration": 45,
+  "design": {
+    "textbook": "本节选自人教A版（2024）必修第一册第五章《三角函数》。以匀速圆周运动和简谐运动为物理背景，探究参数 $A,\\omega,\\varphi$ 对正弦函数图象的影响，是从基本初等函数走向一般周期模型的关键枢纽。",
+    "students": "学生已掌握 $y=\\sin x$ 的五点作图法与周期性，对函数平移有一定基础；最突出的易错点在于\"先伸缩后平移\"时，把向左平移 $\\frac{\\varphi}{\\omega}$ 错记为平移 $\\varphi$。",
+    "objectives": [
+      "能借助参数滑块与留痕对比，分别归纳 $\\varphi, \\omega, A$ 对 $y=\\sin x$ 图象平移、周期伸缩与振幅伸缩的影响（直观想象、数学抽象）。",
+      "能清晰对比\"先平移后伸缩\"与\"先伸缩后平移\"两条变换路径的差异，准确完成给定函数的图象变换（逻辑推理）。",
+      "会综合运用图象变换或五点法绘制 $y=A\\sin(\\omega x+\\varphi)$ 的简图，并解决实际周期问题（数学建模、数学运算）。"
+    ],
+    "literacy": ["直观想象", "数学抽象", "逻辑推理", "数学建模"],
+    "keyPoints": [
+      "参数 $A,\\omega,\\varphi$ 的几何与物理意义（振幅、角频率/周期、初相）。",
+      "由 $y=\\sin x$ 变换得到 $y=A\\sin(\\omega x+\\varphi)$ 的两种路径。"
+    ],
+    "difficulties": [
+      "\"先伸缩后平移\"中平移量为 $\\frac{|\\varphi|}{\\omega}$ 而非 $|\\varphi|$（突破策略：分步联动图像 + 提取公因式 $\\omega(x+\\frac{\\varphi}{\\omega})$）。"
+    ],
+    "methods": "控制变量实验探究、动态图象留痕对比、分步变换演示、手绘与即时检测",
+    "resources": "互动数学课件（π 刻度坐标系、三参数滑块联动、留痕轨迹、分步变换动画）",
+    "process": [
+      { "id": "p1", "stage": "情境引入", "minutes": 5, "teacher": "播放单位圆动点同步生成正弦波动画，联系摩天轮高度随时间变化，引出一般正弦型函数 $y=A\\sin(\\omega x+\\varphi)$。", "student": "观察圆周角与纵坐标的对应关系，提出需研究三个参数的作用。", "intent": "建构物理与几何直观背景。", "slides": [1, 2], "slideIds": ["s1", "s2"] },
+      { "id": "p2", "stage": "控制变量探究", "minutes": 12, "teacher": "指导学生固定另外两个参数，依次调节 $\\varphi, \\omega, A$ 并使用「📌 留痕」对比原曲线 $y=\\sin x$，观察右侧周期 $T$ 读数变化。", "student": "记录三个参数对应的变换规律（左加右减、横缩纵伸）。", "intent": "以控制变量法突破多参数耦合。", "slides": [3], "slideIds": ["s3"] },
+      { "id": "p3", "stage": "路径对比归纳", "minutes": 8, "teacher": "逐行揭示两条变换路径对比表，强调\"平移永远针对自变量 $x$ 本身\"。", "student": "对比两条路径的平移量差异，总结口诀。", "intent": "直击核心易错点。", "slides": [4], "slideIds": ["s4"] },
+      { "id": "p4", "stage": "分步示范", "minutes": 8, "teacher": "以 $y=2\\sin(2x+\\frac{\\pi}{3})$ 为例，逐步演示每一步变换并在左侧坐标系同步叠画曲线。", "student": "跟踪每一步解析式与图象对应变化。", "intent": "数形同步巩固变换规范。", "slides": [5], "slideIds": ["s5"] },
+      { "id": "p5", "stage": "手绘与辨析", "minutes": 8, "teacher": "让学生手绘 $y=2\\sin(x-\\frac{\\pi}{4})$ 草图并显示答案校对，再完成 4 道易错辨析题。", "student": "动手描五点连线，并独立作答即时检测。", "intent": "当堂诊断平移方向与平移量掌握情况。", "slides": [6, 7], "slideIds": ["s6", "s7"] },
+      { "id": "p6", "stage": "课堂小结", "minutes": 4, "teacher": "梳理思维导图，布置分层作业。", "student": "总结口诀与物理意义。", "intent": "巩固提升。", "slides": [8], "slideIds": ["s8"] }
+    ],
+    "board": [
+      "【参数意义】$A$：振幅（纵坐标伸长/缩短）；$\\omega$：周期 $T=\\frac{2\\pi}{\\omega}$（横坐标伸缩）；$\\varphi$：初相（左右平移）。",
+      "【核心警示】$y=\\sin(\\omega x) \\xrightarrow{\\text{左移 }\\frac{\\varphi}{\\omega}} y=\\sin\\left[\\omega\\left(x+\\frac{\\varphi}{\\omega}\\right)\\right]=\\sin(\\omega x+\\varphi)$，永远只对 $x$ 替换！"
+    ],
+    "homework": [
+      "【基础必做】写出由 $y=\\sin x$ 经两条不同路径得到 $y=3\\sin(2x-\\frac{\\pi}{6})$ 的变换步骤。",
+      "【能力提升】已知某摩天轮半径 30m，最低点离地 2m，每 12 分钟转一圈，建立高度关于时间的正弦模型。",
+      "【探究思考】探讨 $y=A\\cos(\\omega x+\\varphi)$ 与正弦型函数之间的转化关系。"
+    ],
+    "reflection": "学生在多步混合变换中仍容易遗忘把 $\\omega$ 提出来，课上需反复强调\"先提 $\\omega$ 再看平移量\"。"
+  },
+  "slides": [
+    {
+      "id": "s1",
+      "type": "title",
+      "section": "人教A版（2024）· 必修第一册 · 第 5 章",
+      "title": "函数 $y=A\\sin(\\omega x+\\varphi)$ 的图象",
+      "subtitle": "新授课 · 45 分钟 · 参数控制变量探究",
+      "objectives": [
+        "通过控制变量探究，掌握 $A,\\omega,\\varphi$ 对函数图象的影响规律",
+        "辨析\"先平移后伸缩\"与\"先伸缩后平移\"两种变换路径",
+        "会用图象变换与五点法作出正弦型函数简图"
+      ],
+      "literacy": ["直观想象", "数学抽象", "逻辑推理", "数学建模"]
+    },
+    {
+      "id": "s2",
+      "type": "graph",
+      "section": "环节一 · 情境引入",
+      "title": "匀速圆周运动与正弦波生成",
+      "task": "点击「▶ 自动演示」观察角 $\\theta$ 增大时，动点纵坐标同步描绘出正弦波！",
+      "graph": {
+        "view": { "xmin": -2.5, "xmax": 7, "ymin": -2.2, "ymax": 2.2 },
+        "piScale": true,
+        "equalAspect": true,
+        "params": [
+          { "name": "th", "tex": "\\theta", "min": 0.05, "max": 6.28, "step": 0.05, "value": 1.2, "animate": true, "wrap": true, "loopSec": 5 }
+        ],
+        "curves": [
+          { "kind": "param", "x": "-1.2 + cos(t)", "y": "sin(t)", "tmin": "0", "tmax": "2*pi", "label": "单位圆", "color": "#0d9488" },
+          { "kind": "fx", "expr": "sin(x)", "domain": ["0", "th"], "label": "y=sin x 轨迹", "color": "#4338ca" },
+          { "kind": "segment", "x1": "-1.2", "y1": "0", "x2": "-1.2 + cos(th)", "y2": "sin(th)", "color": "#e11d48" },
+          { "kind": "segment", "x1": "-1.2 + cos(th)", "y1": "sin(th)", "x2": "th", "y2": "sin(th)", "dashed": true, "color": "#d97706" },
+          { "kind": "point", "x": "-1.2 + cos(th)", "y": "sin(th)", "label": "P", "color": "#e11d48" },
+          { "kind": "point", "x": "th", "y": "sin(th)", "label": "Q", "color": "#4338ca" }
+        ],
+        "display": "\\theta = {th},\\quad y = \\sin\\theta",
+        "readouts": [
+          { "label": "当前纵坐标 $\\sin\\theta$", "expr": "sin(th)", "digits": 2 },
+          { "label": "弧度占比 $\\theta/\\pi$", "expr": "th/pi", "digits": 2 }
+        ]
+      },
+      "observe": [
+        { "q": "如果圆半径改为 $A$、转速改为 $\\omega$、初始角为 $\\varphi$，高度函数是什么？", "a": "即 $y = A\\sin(\\omega t + \\varphi)$！" }
+      ]
+    },
+    {
+      "id": "s3",
+      "type": "graph",
+      "section": "环节二 · 控制变量探究",
+      "title": "三参数 $A, \\omega, \\varphi$ 联动实验",
+      "task": "每次只拖动一个滑块，配合「📌 留痕」观察它与虚线 $y=\\sin x$ 的关系。",
+      "graph": {
+        "view": { "xmin": -3.5, "xmax": 7, "ymin": -3.5, "ymax": 3.5 },
+        "piScale": true,
+        "params": [
+          { "name": "A", "tex": "A", "min": 0.5, "max": 3, "step": 0.25, "value": 1.5 },
+          { "name": "w", "tex": "\\omega", "min": 0.5, "max": 3, "step": 0.25, "value": 1, "animate": true },
+          { "name": "phi", "tex": "\\varphi", "min": -3.14, "max": 3.14, "step": 0.26, "value": 0 }
+        ],
+        "curves": [
+          { "kind": "fx", "expr": "sin(x)", "label": "参照 y=sin x", "dashed": true, "color": "#94a3b8" },
+          { "kind": "fx", "expr": "A*sin(w*x + phi)", "label": "y=Asin(ωx+φ)", "color": "#4338ca" }
+        ],
+        "display": "y = {A}\\sin({w}x + {phi})",
+        "readouts": [
+          { "label": "振幅 $A$", "expr": "A", "digits": 2 },
+          { "label": "周期 $T=\\frac{2\\pi}{\\omega}$", "expr": "2*pi/w", "digits": 2 },
+          { "label": "最大值", "expr": "A", "digits": 2 },
+          { "label": "左移量 $\\varphi/\\omega$", "expr": "phi/w", "digits": 2 }
+        ]
+      },
+      "observe": [
+        { "q": "$\\omega$ 变大时，图象是变\"宽\"还是变\"窄\"？", "a": "$\\omega>1$ 时周期 $T=\\frac{2\\pi}{\\omega}$ 变小，图象横坐标**缩短**（变窄）。" }
+      ]
+    },
+    {
+      "id": "s4",
+      "type": "table",
+      "section": "环节三 · 路径对比",
+      "title": "两种变换路径核心对比",
+      "headers": ["变换路径", "第一步", "第二步", "第三步（振幅）"],
+      "rows": [
+        ["**路径一：先平移后伸缩**", "左移 $\\varphi$（$\\varphi>0$）得 $\\sin(x+\\varphi)$", "横坐标缩为 $\\frac{1}{\\omega}$ 倍得 $\\sin(\\omega x+\\varphi)$", "纵坐标变为 $A$ 倍"],
+        ["**路径二：先伸缩后平移**", "横坐标缩为 $\\frac{1}{\\omega}$ 倍得 $\\sin(\\omega x)$", "左移 **$\\frac{\\varphi}{\\omega}$** 得 $\\sin[\\omega(x+\\frac{\\varphi}{\\omega})]$", "纵坐标变为 $A$ 倍"],
+        ["**避坑口诀**", "平移只针对**纯 $x$** 本身", "见 $\\omega x+\\varphi$ 先提公因式 $\\omega(x+\\frac{\\varphi}{\\omega})$", "纵坐标变换互不干扰"]
+      ]
+    },
+    {
+      "id": "s5",
+      "type": "steps",
+      "section": "环节四 · 例题示范",
+      "title": "步步追踪：$y=2\\sin(2x+\\frac{\\pi}{3})$ 的生成",
+      "problem": "演示如何由 $y=\\sin x$ 经过三步变换得到 $y=2\\sin\\left(2x+\\frac{\\pi}{3}\\right)$（点击「下一步」同步叠加曲线）。",
+      "graph": {
+        "view": { "xmin": -1.6, "xmax": 6.6, "ymin": -2.6, "ymax": 2.6 },
+        "piScale": true,
+        "curves": [
+          { "kind": "fx", "expr": "sin(x)", "label": "① y=sin x", "dashed": true, "color": "#94a3b8", "showAtStep": 1 },
+          { "kind": "fx", "expr": "sin(x + pi/3)", "label": "② 左移 π/3", "color": "#0d9488", "showAtStep": 2 },
+          { "kind": "fx", "expr": "sin(2*x + pi/3)", "label": "③ 横缩 1/2", "color": "#d97706", "showAtStep": 3 },
+          { "kind": "fx", "expr": "2*sin(2*x + pi/3)", "label": "④ 纵伸 2 倍", "color": "#e11d48", "showAtStep": 4 }
+        ]
+      },
+      "steps": [
+        { "tag": "步骤 1", "title": "母函数基准", "body": "先画出基准正弦函数 $y=\\sin x$ 的图象（灰色虚线）。" },
+        { "tag": "步骤 2", "title": "相位平移", "body": "将图象向左平移 $\\frac{\\pi}{3}$ 个单位，得 $y=\\sin(x+\\frac{\\pi}{3})$（青色曲线）。" },
+        { "tag": "步骤 3", "title": "周期伸缩", "body": "纵坐标不变，横坐标缩短为原来的 $\\frac{1}{2}$，得 $y=\\sin(2x+\\frac{\\pi}{3})$（琥珀色）。" },
+        { "tag": "步骤 4", "title": "振幅伸缩", "body": "横坐标不变，纵坐标伸长为原来的 $2$ 倍，得最终图象 $y=2\\sin(2x+\\frac{\\pi}{3})$（玫红色）。" }
+      ]
+    },
+    {
+      "id": "s6",
+      "type": "graph",
+      "section": "环节五 · 动手作图",
+      "title": "手绘简图：$y=2\\sin(x-\\frac{\\pi}{4})$",
+      "task": "先在网格上用「✏️ 手绘」标出关键五点并连线，再点「👁 显示答案」核对！",
+      "graph": {
+        "view": { "xmin": -1, "xmax": 7.5, "ymin": -2.6, "ymax": 2.6 },
+        "piScale": true,
+        "drawMode": true,
+        "curves": [
+          { "kind": "fx", "expr": "sin(x)", "label": "参考 y=sin x", "dashed": true, "color": "#94a3b8" },
+          { "kind": "fx", "expr": "2*sin(x - pi/4)", "label": "y=2sin(x-π/4)", "color": "#e11d48", "answer": true }
+        ]
+      },
+      "observe": [
+        { "q": "图象的最高点坐标在哪里？", "a": "令 $x-\\frac{\\pi}{4}=\\frac{\\pi}{2}$，得 $x=\\frac{3\\pi}{4}$，最高点为 $(\\frac{3\\pi}{4}, 2)$。" }
+      ]
+    },
+    {
+      "id": "s7",
+      "type": "quiz",
+      "section": "环节五 · 易错辨析",
+      "title": "图象变换即时检测",
+      "questions": [
+        {
+          "id": "q1",
+          "kind": "single",
+          "stem": "将 $y=\\sin 2x$ 的图象向左平移 $\\frac{\\pi}{6}$ 个单位，得到的解析式是（ ）。",
+          "options": ["$y=\\sin(2x+\\frac{\\pi}{6})$", "$y=\\sin(2x+\\frac{\\pi}{3})$", "$y=\\sin(2x-\\frac{\\pi}{3})$", "$y=\\sin(x+\\frac{\\pi}{6})$"],
+          "answer": 1,
+          "explain": "只把 $x$ 换为 $x+\\frac{\\pi}{6}$，即 $y=\\sin[2(x+\\frac{\\pi}{6})]=\\sin(2x+\\frac{\\pi}{3})$。"
+        },
+        {
+          "id": "q2",
+          "kind": "judge",
+          "stem": "把 $y=\\sin x$ 上各点横坐标伸长为原来的 $2$ 倍（纵坐标不变），得到 $y=\\sin 2x$。",
+          "answer": false,
+          "explain": "横坐标伸长为原来的 $2$ 倍时，周期变大为 $4\\pi$，解析式应为 $y=\\sin\\frac{1}{2}x$。"
+        },
+        {
+          "id": "q3",
+          "kind": "single",
+          "stem": "函数 $y=3\\sin(2x-\\frac{\\pi}{4})$ 的最小正周期与振幅分别是（ ）。",
+          "options": ["$T=2\\pi,\\ A=3$", "$T=\\pi,\\ A=3$", "$T=\\pi,\\ A=2$", "$T=4\\pi,\\ A=3$"],
+          "answer": 1,
+          "explain": "振幅 $A=3$，周期 $T=\\frac{2\\pi}{2}=\\pi$。"
+        },
+        {
+          "id": "q4",
+          "kind": "single",
+          "stem": "由 $y=\\sin 2x$ 得到 $y=\\sin(2x-\\frac{\\pi}{3})$，应将图象（ ）。",
+          "options": ["向右平移 $\\frac{\\pi}{3}$", "向左平移 $\\frac{\\pi}{3}$", "向右平移 $\\frac{\\pi}{6}$", "向左平移 $\\frac{\\pi}{6}$"],
+          "answer": 2,
+          "explain": "$2x-\\frac{\\pi}{3}=2(x-\\frac{\\pi}{6})$，故向右平移 $\\frac{\\pi}{6}$ 个单位。"
+        }
+      ]
+    },
+    {
+      "id": "s8",
+      "type": "summary",
+      "section": "环节六 · 课堂小结",
+      "title": "知识结构与分层作业",
+      "center": "y=Asin(ωx+φ)",
+      "branches": [
+        { "title": "三个参数", "items": ["$A$：振幅", "$\\omega$：周期 $2\\pi/\\omega$", "$\\varphi$：相位平移"] },
+        { "title": "两种路径", "items": ["先平移后伸缩", "先伸缩后平移（提 $\\omega$）"] },
+        { "title": "核心方法", "items": ["控制变量法", "五点作图法", "数形结合"] }
+      ],
+      "homework": [
+        { "level": "基础必做", "content": "用两种变换路径写出由 $y=\\sin x$ 到 $y=3\\sin(2x-\\frac{\\pi}{6})$ 的过程。" },
+        { "level": "能力提升", "content": "建立摩天轮高度随时间变化的函数模型，并求前 12 分钟内高于 47m 的时长。" },
+        { "level": "探究思考", "content": "思考由 $y=\\cos x$ 变换到 $y=\\sin(2x+\\frac{\\pi}{3})$ 的最短路径。" }
+      ]
+    }
+  ]
+}

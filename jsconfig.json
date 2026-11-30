@@ -1,0 +1,12 @@
+{
+  "compilerOptions": {
+    "paths": {
+      "@/*": [
+        "./src/studio/client/*"
+      ]
+    }
+  },
+  "include": [
+    "src/studio/client/**/*"
+  ]
+}

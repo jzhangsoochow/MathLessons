@@ -1,0 +1,11 @@
+# 将本片段添加到 C:\Users\<用户名>\.codex\config.toml（或直接运行安装脚本自动写入）
+[mcp_servers.mathlesson]
+command = "node"
+args = [
+  "C:\\Users\\<用户名>\\.math-lesson-studio\\bin\\math-lesson-studio.mjs",
+  "mcp",
+  "--data-dir",
+  "C:\\Users\\<用户名>\\MathLessons"
+]
+startup_timeout_sec = 30
+tool_timeout_sec = 120

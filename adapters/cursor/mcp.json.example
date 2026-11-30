@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "mathlesson": {
+      "command": "node",
+      "args": [
+        "/path/to/MathLessons/bin/math-lesson-studio.mjs",
+        "mcp"
+      ]
+    }
+  }
+}
