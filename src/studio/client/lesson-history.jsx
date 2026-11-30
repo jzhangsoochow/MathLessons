@@ -177,31 +177,36 @@ export function LessonHistory({ studio, onAction, onPreview }) {
         <div className="history-heading"><History aria-hidden="true" /><h2>版本时间线</h2></div>
         <ol className="version-list">
           {(history.versions || []).map((version) => (
-            <li className="version-row" key={version.no}>
+            <li className="version-row" data-current={version.no === history.currentVersion ? "" : undefined} key={version.no}>
               <div className="version-name">
                 <strong>第 {version.no} 版</strong>
                 {version.no === history.currentVersion && <Badge variant="secondary">当前</Badge>}
-                {version.pinned && <Star size={15} className="version-star" aria-label="已加星" />}
               </div>
               <p>{version.summary || version.note || sourceLabels[version.source] || version.source}</p>
               {version.note && version.note !== version.summary && version.summary && <p>{version.note}</p>}
               <small><Clock3 size={13} aria-hidden="true" />{formatDate(version.createdAt)} · {version.actor || sourceLabels[version.source]}</small>
               {version.pruned ? <span className="panel-note">已归档摘要</span> : (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon-sm" className="version-menu" disabled={studio.busy}
-                      aria-label={"第 " + version.no + " 版操作"}>
-                      <Ellipsis aria-hidden="true" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem onSelect={() => onPreview(version.no)}><Play />查看此版</DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => pin(version)}><Star />{version.pinned ? "取消加星" : "加星保护"}</DropdownMenuItem>
-                    {version.no !== history.currentVersion && (
-                      <DropdownMenuItem onSelect={() => confirmRestore(version.no)}><RotateCcw />整版恢复</DropdownMenuItem>
-                    )}
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                <div className="version-actions">
+                  <Button variant="ghost" size="icon-sm" aria-pressed={Boolean(version.pinned)}
+                    aria-label={(version.pinned ? "取消加星第 " : "加星保护第 ") + version.no + " 版"}
+                    title={version.pinned ? "取消加星" : "加星保护"} disabled={studio.busy} onClick={() => pin(version)}>
+                    <Star aria-hidden="true" className={version.pinned ? "version-star" : undefined} />
+                  </Button>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="ghost" size="icon-sm" disabled={studio.busy}
+                        aria-label={"第 " + version.no + " 版操作"}>
+                        <Ellipsis aria-hidden="true" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem onSelect={() => onPreview(version.no)}><Play />查看此版</DropdownMenuItem>
+                      {version.no !== history.currentVersion && (
+                        <DropdownMenuItem onSelect={() => confirmRestore(version.no)}><RotateCcw />整版恢复</DropdownMenuItem>
+                      )}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
               )}
             </li>
           ))}

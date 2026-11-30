@@ -37,17 +37,20 @@ function loadVendoredKatex() {
   const js = fs.readFileSync(jsPath, 'utf8');
   let css = fs.readFileSync(cssPath, 'utf8');
 
-  // Keep only woff2 font sources and inline them as data URIs
-  css = css.replace(/src:([^;]+);/g, (full, body) => {
-    const m = body.match(/url\((['"]?)(fonts\/[^'")\s]+\.woff2)\1\)/);
-    if (!m) return full;
-    const fontPath = path.join(VENDOR_KATEX_DIR, m[2]);
-    if (!fs.existsSync(fontPath)) return full;
-    const b64 = fs.readFileSync(fontPath).toString('base64');
-    return `src:url(data:font/woff2;base64,${b64}) format("woff2");`;
+  // A partial font install is less readable than the built-in offline math renderer.
+  let embedComplete = true;
+  css = css.replace(/@font-face\s*\{[^}]+\}/g, (rule) => {
+    const match = rule.match(/url\((['"]?)(fonts\/[\w.-]+\.woff2)\1\)/);
+    const fontPath = match && path.join(VENDOR_KATEX_DIR, match[2]);
+    if (!fontPath || !fs.existsSync(fontPath)) {
+      embedComplete = false;
+      return rule;
+    }
+    const base64 = fs.readFileSync(fontPath).toString('base64');
+    return rule.replace(/font-display\s*:\s*block/g, 'font-display:swap').replace(/src\s*:[^;}]+/, `src:url(data:font/woff2;base64,${base64}) format("woff2")`);
   });
 
-  return { js, css };
+  return embedComplete ? { js, css } : null;
 }
 
 export function buildStandaloneSlideHtml(lesson, { theme = 'light', anim = true, annotations = {} } = {}) {
@@ -65,7 +68,7 @@ export function buildStandaloneSlideHtml(lesson, { theme = 'light', anim = true,
 <title>${escHtml(lesson.topic)} · 互动数学课件</title>
 ${katex ? `<style>${katex.css}</style>` : ''}
 <style>
-html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0f172a; }
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #eff4fd; }
 #app { width: 100%; height: 100%; }
 ${playerCss}
 </style>
@@ -81,6 +84,7 @@ ${katex ? `<script>${katex.js}</script>` : ''}
     theme: data.theme,
     anim: data.anim,
     annotations: data.annotations,
+    offline: true,
     captureKeys: true
   });
 })();
@@ -141,10 +145,15 @@ ${katex ? `<style>${katex.css}</style>` : ''}
   ul, ol { margin: 6px 0; padding-left: 22px; }
   .mls-hl { background: #fef08a; padding: 0 2px; font-weight: 700; }
   .mls-mfb { font-family: "Cambria Math", "Times New Roman", serif; }
-  .mls-mfb .fr { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; margin: 0 2px; font-size: .88em; line-height: 1.05; }
+  .mls-mfb .fr, .mls-mfb .annotated-arrow { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; margin: 0 2px; font-size: .88em; line-height: 1.05; }
   .mls-mfb .fr > span:first-child { border-bottom: 1px solid currentColor; padding: 0 3px; }
+  .mls-mfb .annotated-arrow > span:last-child { font-size: 1.65em; line-height: .58; }
+  .mls-mfb .rad-body { border-top: 1px solid currentColor; padding: 0 2px; }
   @media print {
-    body { background: #fff; padding: 0; }
+    @page { size: A4; margin: 14mm; }
+    body { background: #fff; color: #15243b; padding: 0; font-size: 11pt; }
+    thead { display: table-header-group; }
+    .timebar { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
     .toolbar { display: none !important; }
     .page { box-shadow: none; padding: 0; max-width: 100%; }
     h2 { break-after: avoid; }
@@ -236,7 +245,6 @@ ${katex ? `<script>${katex.js}</script>` : ''}
     el.innerHTML = rich.richHTML(el.textContent);
   });
   rich.hydrateMath(document.getElementById('doc'));
-  rich.ensureKatex(function(){ rich.hydrateMath(document.getElementById('doc')); });
 })();
 </script>
 </body>

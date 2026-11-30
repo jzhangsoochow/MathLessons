@@ -182,32 +182,35 @@
 
   /* -------------------- Rich Text & Math Rendering -------------------- */
   const TEX_MAP = {
-    '\\displaystyle': '', '\\left': '', '\\right': '', '\\cdots': '⋯', '\\ldots': '…',
+    '\\displaystyle': '', '\\left': '', '\\right': '', '\\cdots': '⋯', '\\ldots': '…', '\\dots': '…',
     '\\cdot': '·', '\\times': '×', '\\div': '÷', '\\pm': '±', '\\mp': '∓',
     '\\pi': 'π', '\\omega': 'ω', '\\varphi': 'φ', '\\phi': 'φ', '\\Delta': 'Δ',
     '\\alpha': 'α', '\\beta': 'β', '\\gamma': 'γ', '\\theta': 'θ', '\\lambda': 'λ',
     '\\mu': 'μ', '\\sigma': 'σ', '\\leqslant': '≤', '\\geqslant': '≥', '\\leq': '≤',
     '\\geq': '≥', '\\le': '≤', '\\ge': '≥', '\\neq': '≠', '\\ne': '≠',
     '\\infty': '∞', '\\in': '∈', '\\notin': '∉', '\\to': '→', '\\rightarrow': '→',
-    '\\Rightarrow': '⇒', '\\Leftrightarrow': '⇔', '\\iff': '⇔', '\\approx': '≈',
+    '\\Rightarrow': '⇒', '\\Leftrightarrow': '⇔', '\\Longleftrightarrow': '⟺', '\\iff': '⇔', '\\approx': '≈',
     '\\forall': '∀', '\\exists': '∃', '\\cup': '∪', '\\cap': '∩', '\\subseteq': '⊆',
-    '\\subset': '⊂', '\\angle': '∠', '\\circ': '°', '\\perp': '⊥', '\\parallel': '∥',
+    '\\subset': '⊂', '\\angle': '∠', '\\triangle': '△', '\\circ': '°', '\\perp': '⊥', '\\parallel': '∥',
     '\\qquad': '\u2003\u2003', '\\quad': '\u2003', '\\,': ' ', '\\;': ' ', '\\:': ' ', '\\ ': ' ',
     '\\lim': 'lim', '\\sin': 'sin', '\\cos': 'cos', '\\tan': 'tan', '\\ln': 'ln',
     '\\log': 'log', '\\lg': 'lg', '\\{': '{', '\\}': '}', '\\lvert': '|', '\\rvert': '|',
-    '\\mathbb{R}': 'ℝ', '\\mathbb{N}': 'ℕ', '\\mathbb{Z}': 'ℤ', '\\mathbb{Q}': 'ℚ',
     '\\mathbf': '', '\\mathrm': '',
   };
   const TEX_KEYS = Object.keys(TEX_MAP).sort((a, b) => b.length - a.length);
+  const TEX_SETS = { R: 'ℝ', N: 'ℕ', Z: 'ℤ', Q: 'ℚ', C: 'ℂ' };
 
   function texFallback(tex) {
     let s = esc(tex);
+    s = s.replace(/\\mathbb\s*(?:\{\s*([RNZQC])\s*\}|([RNZQC]))/g,
+      (_, grouped, token) => TEX_SETS[grouped || token]);
     s = s.replace(/\\textcolor\{([^{}]*)\}\{([^{}]*)\}/g, '<b style="color:$1">$2</b>');
     s = s.replace(/\\text\{([^{}]*)\}/g, '<span class="up">$1</span>');
     for (let k = 0; k < 4; k++) {
       s = s.replace(/\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}/g, '<span class="fr"><span>$1</span><span>$2</span></span>');
       s = s.replace(/\\sqrt\{([^{}]*)\}/g, '<span class="rad">√<span class="rad-body">$1</span></span>');
     }
+    s = s.replace(/\\xrightarrow\{([^{}]*)\}/g, '<span class="annotated-arrow"><span>$1</span><span>⟶</span></span>');
     TEX_KEYS.forEach((k) => { s = s.split(k).join(TEX_MAP[k]); });
     s = s
       .replace(/\^\{([^{}]*)\}/g, '<sup>$1</sup>')
@@ -219,8 +222,11 @@
     return `<span class="mls-mfb">${s}</span>`;
   }
 
+  let katexReady = typeof global.katex?.render === 'function';
+  let katexLoad;
+
   function renderTexInto(node, tex, displayMode) {
-    if (global.katex && typeof global.katex.render === 'function') {
+    if (katexReady) {
       try {
         global.katex.render(tex, node, { throwOnError: false, displayMode: !!displayMode, strict: 'ignore' });
         node.dataset.done = 'k';
@@ -256,45 +262,72 @@
     if (!root) return;
     root.querySelectorAll('.mls-math[data-tex]').forEach((node) => {
       if (node.dataset.done === 'k') return;
-      if (node.dataset.done === 'f' && !global.katex) return;
+      if (node.dataset.done === 'f' && !katexReady) return;
       renderTexInto(node, node.dataset.tex, node.classList.contains('mls-math-display'));
     });
   }
 
-  /* Optional KaTeX lazy loader (local /vendor/katex/ first, then CDN; never blocks offline) */
-  let katexLoading = false;
+  // Keep the immediate fallback visible until the font and stylesheet can render together.
+  function loadKatexBundle(base) {
+    return new Promise((resolve) => {
+      let finished = false;
+      let loaded = 0;
+      const script = document.createElement('script');
+      const style = document.createElement('link');
+      const timer = setTimeout(() => finish(false), 3800);
+      function finish(ok) {
+        if (finished) return;
+        finished = true;
+        clearTimeout(timer);
+        if (!ok) {
+          script.remove();
+          style.remove();
+        }
+        resolve(ok);
+      }
+      async function ready() {
+        if (++loaded !== 2 || finished) return;
+        if (typeof global.katex?.render !== 'function') {
+          finish(false);
+          return;
+        }
+        try {
+          await Promise.all([
+            document.fonts?.load('20px KaTeX_Main'),
+            document.fonts?.load('italic 20px KaTeX_Math'),
+            document.fonts?.load('20px KaTeX_Size1'),
+          ]);
+          finish(true);
+        } catch {
+          finish(false);
+        }
+      }
+      script.onload = style.onload = ready;
+      script.onerror = style.onerror = () => finish(false);
+      script.src = base + 'katex.min.js';
+      style.rel = 'stylesheet';
+      style.href = base + 'katex.min.css';
+      document.head.append(style, script);
+    });
+  }
+
   function ensureKatex(onReady) {
-    if (global.katex) { onReady && onReady(); return; }
-    if (katexLoading) return;
-    katexLoading = true;
-    const bases = [
-      '/vendor/katex/',
-      'https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/',
-      'https://registry.npmmirror.com/katex/0.16.11/files/dist/',
-    ];
-    let idx = 0;
-    const tryNext = () => {
-      if (global.katex) { onReady && onReady(); return; }
-      if (idx >= bases.length) return;
-      const base = bases[idx++];
-      if (location.protocol === 'file:' && base.startsWith('/')) return tryNext();
-      const sc = document.createElement('script');
-      let done = false;
-      const timer = setTimeout(() => { if (!done) { done = true; tryNext(); } }, 3500);
-      sc.onload = () => {
-        if (done) return; done = true; clearTimeout(timer);
-        const lnk = document.createElement('link');
-        lnk.rel = 'stylesheet';
-        lnk.href = base + 'katex.min.css';
-        lnk.onload = () => { onReady && onReady(); };
-        document.head.appendChild(lnk);
-        onReady && onReady();
-      };
-      sc.onerror = () => { if (done) return; done = true; clearTimeout(timer); tryNext(); };
-      sc.src = base + 'katex.min.js';
-      document.head.appendChild(sc);
-    };
-    tryNext();
+    if (katexReady) {
+      onReady?.();
+      return;
+    }
+    if (location.protocol === 'file:') return;
+    katexLoad ??= (async () => {
+      for (const base of ['/vendor/katex/', 'https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/',
+        'https://registry.npmmirror.com/katex/0.16.11/files/dist/']) {
+        if (await loadKatexBundle(base)) {
+          katexReady = true;
+          return true;
+        }
+      }
+      return false;
+    })();
+    katexLoad.then((ready) => { if (ready) onReady?.(); });
   }
 
   /* -------------------- Interactive Ink Layer (Global + Scratchpad) -------------------- */
@@ -419,7 +452,10 @@
         if (!st.pts || !st.pts.length) continue;
         ctx.save();
         ctx.globalAlpha = st.alpha ?? 1;
-        ctx.strokeStyle = st.color || '#e11d48';
+        const theme = this.canvas.closest('.mls-player')?.dataset.theme;
+        ctx.strokeStyle = theme === 'dark'
+          ? readableChartColor(st.color || '#e11d48', theme)
+          : st.color || '#e11d48';
         ctx.lineWidth = st.width || 3.5;
         ctx.beginPath();
         ctx.moveTo(st.pts[0].x, st.pts[0].y);
@@ -434,6 +470,49 @@
   }
 
   /* -------------------- Interactive Coordinate Graph Widget -------------------- */
+  const chartColors = new Map();
+  let colorParser;
+
+  function readableChartColor(color, theme) {
+    const key = theme + ':' + color;
+    if (chartColors.has(key)) return chartColors.get(key);
+    const source = String(color);
+    const match = /^#([0-9a-f]{6}|[0-9a-f]{3})$/i.exec(source);
+    let rgb;
+    if (match) {
+      const hex = match[1].length === 3 ? [...match[1]].map((digit) => digit + digit).join('') : match[1];
+      rgb = [0, 2, 4].map((index) => parseInt(hex.slice(index, index + 2), 16));
+    } else {
+      if (!colorParser) {
+        const pixel = document.createElement('canvas');
+        pixel.width = pixel.height = 1;
+        colorParser = pixel.getContext('2d', { willReadFrequently: true });
+      }
+      colorParser.clearRect(0, 0, 1, 1);
+      colorParser.fillStyle = '#244b89';
+      colorParser.fillStyle = source;
+      colorParser.fillRect(0, 0, 1, 1);
+      rgb = Array.from(colorParser.getImageData(0, 0, 1, 1).data).slice(0, 3);
+    }
+    const dark = theme === 'dark';
+    const luminance = (channels) => channels
+      .map((channel) => channel / 255)
+      .map((channel) => channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4)
+      .reduce((sum, value, index) => sum + value * [.2126, .7152, .0722][index], 0);
+    const canvas = luminance(dark ? [16, 26, 45] : [252, 253, 255]);
+    const extreme = dark ? 255 : 0;
+    let ratio = 0;
+    let adjusted = rgb;
+    for (let amount = 0; amount <= 20 && ratio < 4.6; amount++) {
+      adjusted = rgb.map((value) => Math.round(value + (extreme - value) * amount / 20));
+      const ink = luminance(adjusted);
+      ratio = (Math.max(ink, canvas) + .05) / (Math.min(ink, canvas) + .05);
+    }
+    const result = '#' + adjusted.map((value) => value.toString(16).padStart(2, '0')).join('');
+    chartColors.set(key, result);
+    return result;
+  }
+
   class GraphWidget {
     constructor(hostEl, cfg, player) {
       this.host = hostEl;
@@ -457,6 +536,10 @@
       this.autoPlayParam = null;
       this.autoPlayDir = 1;
       this.rafId = 0;
+      this.entryFrame = 0;
+      this.drawFrame = 0;
+      this.gridCanvas = document.createElement('canvas');
+      this.gridKey = '';
       this.destroyed = false;
 
       this._compileCurves();
@@ -505,14 +588,17 @@
       this.wrap = el(`
         <div class="mls-graph-wrap">
           <div class="mls-graph-toolbar">
-            <button class="mls-gbtn" data-mode="pan" title="拖拽平移/滚轮缩放">漫游</button>
-            <button class="mls-gbtn" data-mode="draw" title="在坐标系上鼠标手绘">手绘</button>
-            <button class="mls-gbtn" data-mode="erase" title="擦除手绘笔迹">擦除</button>
+            <div class="mls-segmented mls-graph-modes" role="group" aria-label="画板工具">
+              <button class="mls-gbtn" data-mode="pan" title="拖拽平移，滚轮缩放">漫游</button>
+              <button class="mls-gbtn" data-mode="draw" title="在坐标系上鼠标手绘">手绘</button>
+              <button class="mls-gbtn" data-mode="erase" title="擦除手绘笔迹">擦除</button>
+            </div>
             <button class="mls-gbtn" data-act="clear-draw" title="清空手绘">清绘</button>
             <button class="mls-gbtn" data-act="ghost" title="保留当前曲线淡色轨迹作对比">留痕</button>
             <button class="mls-gbtn" data-act="reset-view" title="视图复位">复位</button>
             ${hasAnswerCurves ? '<button class="mls-gbtn" data-act="toggle-ans">显示答案</button>' : ''}
           </div>
+          <ul class="mls-graph-legend" aria-label="图例" hidden></ul>
           <div class="mls-canvas-box">
             <canvas></canvas>
             <div class="mls-graph-tip"></div>
@@ -521,9 +607,11 @@
       `);
       this.host.appendChild(this.wrap);
       this.canvas = this.wrap.querySelector('canvas');
-      this.ctx = this.canvas.getContext('2d');
+      this.ctx = this.canvas.getContext('2d', { alpha: false });
       this.tip = this.wrap.querySelector('.mls-graph-tip');
+      this.legend = this.wrap.querySelector('.mls-graph-legend');
       this._syncToolbar();
+      this._syncLegend();
 
       this.wrap.querySelector('.mls-graph-toolbar').addEventListener('click', (e) => {
         const btn = e.target.closest('button');
@@ -544,6 +632,7 @@
         } else if (btn.dataset.act === 'toggle-ans') {
           this.showAnswer = !this.showAnswer;
           btn.textContent = this.showAnswer ? '隐藏答案' : '显示答案';
+          this.resize();
           if (this.showAnswer) this.playEntryAnim();
           else this.draw();
         }
@@ -551,13 +640,30 @@
     }
 
     _syncToolbar() {
-      this.wrap.querySelectorAll('[data-mode]').forEach((b) => {
-        b.classList.toggle('active', b.dataset.mode === this.mode);
+      this.wrap.querySelector('.mls-graph-modes').style.setProperty('--mls-segment-index', ['pan', 'draw', 'erase'].indexOf(this.mode));
+      this.wrap.querySelectorAll('[data-mode]').forEach((button) => {
+        button.setAttribute('aria-pressed', String(button.dataset.mode === this.mode));
       });
       this.canvas.style.cursor = this.mode === 'pan' ? 'grab' : 'crosshair';
     }
 
+    _syncLegend() {
+      const visible = this.compiled.filter((curve) => curve.label && this._isCurveVisible(curve)
+        && ['fx', 'param', 'seq'].includes(curve.kind)).slice(0, 4);
+      const signature = this.player.theme + ':' + visible.map((curve) => curve.label + curve.color).join('|');
+      if (this.legendSignature === signature) return;
+      this.legendSignature = signature;
+      this.legend.hidden = !visible.length;
+      this.legend.replaceChildren(...visible.map((curve) => {
+        const item = document.createElement('li');
+        item.style.setProperty('--mls-series', readableChartColor(curve.color, this.player.theme));
+        item.textContent = curve.label;
+        return item;
+      }));
+    }
+
     resize() {
+      this._syncLegend();
       const box = this.wrap.querySelector('.mls-canvas-box');
       const w = Math.max(200, Math.round(box.clientWidth || 720));
       const h = Math.max(200, Math.round(box.clientHeight || 540));
@@ -715,12 +821,19 @@
 
     setParam(name, val) {
       this.params[name] = Number(val);
-      this.draw();
-      this.onParamChange && this.onParamChange(this.params);
+      this.onParamChange?.(this.params);
+      if (!this.drawFrame) {
+        this.drawFrame = requestAnimationFrame(() => {
+          this.drawFrame = 0;
+          this.draw();
+        });
+      }
     }
 
     setVisibleStep(stepIndex) {
+      if (this.visibleStep === stepIndex) return;
       this.visibleStep = stepIndex;
+      this.resize();
       this.playEntryAnim();
     }
 
@@ -732,11 +845,20 @@
       this.stopAutoPlay();
       const pDef = (this.cfg.params || []).find((p) => p.name === paramName);
       if (!pDef) return false;
+      this.skipAnim();
       this.autoPlayParam = paramName;
       this.autoPlayDir = 1;
       let lastTs = performance.now();
+      let nextPaint = lastTs;
+      const frameInterval = 1000 / 60;
       const loop = (now) => {
         if (this.destroyed || this.autoPlayParam !== paramName) return;
+        // Cap automatic playback at 60 updates per second, even on high-refresh displays.
+        if (now < nextPaint) {
+          this.rafId = requestAnimationFrame(loop);
+          return;
+        }
+        nextPaint = now + frameInterval - ((now - nextPaint) % frameInterval);
         const dt = Math.min(0.05, (now - lastTs) / 1000);
         lastTs = now;
         const span = pDef.max - pDef.min;
@@ -759,31 +881,41 @@
     }
 
     stopAutoPlay() {
+      const wasPlaying = this.autoPlayParam !== null;
       this.autoPlayParam = null;
-      if (this.rafId) { cancelAnimationFrame(this.rafId); this.rafId = 0; }
+      cancelAnimationFrame(this.rafId);
+      this.rafId = 0;
+      if (wasPlaying) this.onAutoStop?.();
     }
 
     playEntryAnim() {
       this.stopAutoPlay();
-      if (!this.player.animEnabled) {
+      cancelAnimationFrame(this.entryFrame);
+      this.entryFrame = 0;
+      const duration = this.player.animMs(650);
+      if (!duration) {
         this.animProgress = 1;
         this.draw();
         return;
       }
-      const dur = clamp(this.player.animMs(650), 300, 800);
       this.animProgress = 0;
-      this.animStart = performance.now();
-      const step = (now) => {
+      this.draw();
+      const started = performance.now();
+      const frame = (now) => {
+        this.entryFrame = 0;
         if (this.destroyed) return;
-        const t = clamp((now - this.animStart) / dur, 0, 1);
-        this.animProgress = easeOutCubic(t);
+        const progress = clamp((now - started) / duration, 0, 1);
+        this.animProgress = easeOutCubic(progress);
         this.draw();
-        if (t < 1) this.rafId = requestAnimationFrame(step);
+        if (progress < 1) this.entryFrame = requestAnimationFrame(frame);
       };
-      this.rafId = requestAnimationFrame(step);
+      this.entryFrame = requestAnimationFrame(frame);
     }
 
     skipAnim() {
+      cancelAnimationFrame(this.entryFrame);
+      this.entryFrame = 0;
+      this.stopAutoPlay();
       if (this.animProgress < 1) {
         this.animProgress = 1;
         this.draw();
@@ -792,6 +924,8 @@
 
     reset() {
       this.stopAutoPlay();
+      cancelAnimationFrame(this.drawFrame);
+      this.drawFrame = 0;
       this.view = { ...this.initView };
       this._applyEqualAspect();
       (this.cfg.params || []).forEach((p) => {
@@ -802,13 +936,16 @@
       this.showAnswer = !this.cfg.drawMode;
       const ansBtn = this.wrap.querySelector('[data-act="toggle-ans"]');
       if (ansBtn) ansBtn.textContent = this.showAnswer ? '隐藏答案' : '显示答案';
-      this.onParamChange && this.onParamChange(this.params);
+      this.onParamChange?.(this.params);
+      this.resize();
       this.playEntryAnim();
     }
 
     destroy() {
       this.destroyed = true;
       this.stopAutoPlay();
+      cancelAnimationFrame(this.entryFrame);
+      cancelAnimationFrame(this.drawFrame);
     }
 
     _niceStep(span, targetTicks) {
@@ -832,13 +969,20 @@
       return `${k}π/2`;
     }
 
-    draw() {
-      const ctx = this.ctx;
+    _paintGrid() {
+      const key = [this.player.theme, this.canvas.width, this.canvas.height, this.w, this.h,
+        this.view.xmin, this.view.xmax, this.view.ymin, this.view.ymax].join(':');
+      if (key === this.gridKey) return;
+      this.gridKey = key;
+      this.gridCanvas.width = this.canvas.width;
+      this.gridCanvas.height = this.canvas.height;
+      const ctx = this.gridCanvas.getContext('2d');
+      ctx.setTransform(this.canvas.width / this.w, 0, 0, this.canvas.height / this.h, 0, 0);
       const st = getComputedStyle(this.player.root);
       const colBg = st.getPropertyValue('--mls-canvas-bg').trim() || '#fff';
       const colGrid = st.getPropertyValue('--mls-grid').trim() || '#e2e8f0';
       const colAxis = st.getPropertyValue('--mls-axis').trim() || '#334155';
-      const colText = st.getPropertyValue('--mls-text').trim() || '#0f172a';
+      this.gridBackground = colBg;
 
       ctx.fillStyle = colBg;
       ctx.fillRect(0, 0, this.w, this.h);
@@ -907,6 +1051,14 @@
       ctx.textAlign = 'left';
       ctx.fillText(this.cfg.yLabel || 'y', ox + 10, 18);
 
+    }
+
+    draw() {
+      this._paintGrid();
+      const ctx = this.ctx;
+      const colBg = this.gridBackground;
+      ctx.drawImage(this.gridCanvas, 0, 0, this.w, this.h);
+
       // Ghost curves (faded snapshots)
       for (const g of this.ghosts) {
         this._drawAllCurves(g.params, 0.3, 1, true);
@@ -921,7 +1073,7 @@
       ctx.lineJoin = 'round';
       for (const stroke of this.userStrokes) {
         if (!stroke.pts.length) continue;
-        ctx.strokeStyle = stroke.color;
+        ctx.strokeStyle = readableChartColor(stroke.color, this.player.theme);
         ctx.lineWidth = 3.5;
         ctx.beginPath();
         ctx.moveTo(this.w2sx(stroke.pts[0].x), this.w2sy(stroke.pts[0].y));
@@ -935,7 +1087,7 @@
       // Hover crosshair point
       if (this.hover) {
         ctx.save();
-        ctx.fillStyle = this.hover.color;
+        ctx.fillStyle = readableChartColor(this.hover.color, this.player.theme);
         ctx.beginPath();
         ctx.arc(this.hover.sx, this.hover.sy, 6.5, 0, Math.PI * 2);
         ctx.fill();
@@ -945,35 +1097,11 @@
         ctx.restore();
       }
 
-      // Legend pill for named curves
-      const named = this.compiled.filter((c) => c.label && this._isCurveVisible(c) && (c.kind === 'fx' || c.kind === 'param' || c.kind === 'seq'));
-      if (named.length) {
-        ctx.save();
-        ctx.font = '700 18px system-ui, sans-serif';
-        let ly = 14;
-        for (const c of named.slice(0, 4)) {
-          const tw = ctx.measureText(c.label).width;
-          ctx.fillStyle = colBg;
-          ctx.globalAlpha = 0.88;
-          ctx.fillRect(10, ly, tw + 34, 28);
-          ctx.globalAlpha = 1;
-          ctx.strokeStyle = c.color;
-          ctx.lineWidth = 3.5;
-          ctx.beginPath();
-          ctx.moveTo(16, ly + 14); ctx.lineTo(34, ly + 14);
-          ctx.stroke();
-          ctx.fillStyle = colText;
-          ctx.textAlign = 'left';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(c.label, 40, ly + 14);
-          ly += 32;
-        }
-        ctx.restore();
-      }
     }
 
     _drawAllCurves(scope, alpha, prog, isGhost) {
       const ctx = this.ctx;
+      const sampleScope = { ...scope };
       const { xmin, xmax, ymin, ymax } = this.view;
 
       for (const c of this.compiled) {
@@ -982,8 +1110,8 @@
 
         ctx.save();
         ctx.globalAlpha = alpha;
-        ctx.strokeStyle = c.color;
-        ctx.fillStyle = c.color;
+        ctx.strokeStyle = readableChartColor(c.color, this.player.theme);
+        ctx.fillStyle = readableChartColor(c.color, this.player.theme);
         ctx.lineWidth = c.width || 3.2;
         if (c.dashed || isGhost) ctx.setLineDash([8, 6]);
 
@@ -999,7 +1127,8 @@
           ctx.beginPath();
           for (let i = 0; i <= samples; i++) {
             const x = lo + ((drawHi - lo) * i) / samples;
-            const y = c._fn({ ...scope, x });
+            sampleScope.x = x;
+            const y = c._fn(sampleScope);
             if (!Number.isFinite(y) || Math.abs(y) > (ymax - ymin) * 18) {
               penDown = false;
               continue;
@@ -1020,7 +1149,7 @@
             ctx.setLineDash([]);
             ctx.beginPath();
             ctx.arc(tipX, tipY, 8, 0, Math.PI * 2);
-            ctx.fillStyle = c.color;
+            ctx.fillStyle = readableChartColor(c.color, this.player.theme);
             ctx.globalAlpha = 0.28;
             ctx.fill();
             ctx.beginPath();
@@ -1037,7 +1166,8 @@
           ctx.beginPath();
           for (let i = 0; i <= steps; i++) {
             const t = t0 + ((drawT1 - t0) * i) / steps;
-            const x = c._fx({ ...scope, t }), y = c._fy({ ...scope, t });
+            sampleScope.t = t;
+            const x = c._fx(sampleScope), y = c._fy(sampleScope);
             if (!Number.isFinite(x) || !Number.isFinite(y)) { penDown = false; continue; }
             const sx = this.w2sx(x), sy = this.w2sy(y);
             if (!penDown) { ctx.moveTo(sx, sy); penDown = true; } else ctx.lineTo(sx, sy);
@@ -1056,7 +1186,8 @@
             const frac = (n - nmin) / total;
             const localP = clamp((prog - frac * 0.65) / 0.35, 0, 1);
             if (localP <= 0) continue;
-            const y = c._fn({ ...scope, n });
+            sampleScope.n = n;
+            const y = c._fn(sampleScope);
             if (!Number.isFinite(y)) continue;
             const sx = this.w2sx(n), sy = this.w2sy(y);
             ctx.setLineDash([4, 4]);
@@ -1102,7 +1233,7 @@
             ctx.stroke();
             if (c.label) {
               ctx.font = '800 18px system-ui, sans-serif';
-              ctx.fillStyle = c.color;
+              ctx.fillStyle = readableChartColor(c.color, this.player.theme);
               ctx.textAlign = 'left';
               ctx.textBaseline = 'bottom';
               ctx.fillText(c.label, sx + 10, sy - 6);
@@ -1116,30 +1247,99 @@
   }
 
   /* -------------------- Main Player Controller -------------------- */
+  function visibleCardArea(body, bounds) {
+    const selector = '.mls-card, .mls-title-hero, .mls-obj-card, .mls-graph-wrap, .mls-formula-box, .mls-qcard, .mls-table-box';
+    const rects = [];
+    for (const card of body.querySelectorAll(selector)) {
+      const rect = card.getBoundingClientRect();
+      let left = Math.max(rect.left, bounds.left);
+      let right = Math.min(rect.right, bounds.right);
+      let top = Math.max(rect.top, bounds.top);
+      let bottom = Math.min(rect.bottom, bounds.bottom);
+      for (let parent = card.parentElement; parent && parent !== body; parent = parent.parentElement) {
+        const style = getComputedStyle(parent);
+        if (style.overflowX === 'visible' && style.overflowY === 'visible') continue;
+        const clip = parent.getBoundingClientRect();
+        if (style.overflowX !== 'visible') {
+          left = Math.max(left, clip.left);
+          right = Math.min(right, clip.right);
+        }
+        if (style.overflowY !== 'visible') {
+          top = Math.max(top, clip.top);
+          bottom = Math.min(bottom, clip.bottom);
+        }
+      }
+      if (right > left && bottom > top) rects.push({ left, right, top, bottom });
+    }
+
+    const edges = [...new Set(rects.flatMap(({ left, right }) => [left, right]))].sort((a, b) => a - b);
+    let area = 0;
+    for (let i = 1; i < edges.length; i++) {
+      const start = edges[i - 1], end = edges[i];
+      const intervals = rects.filter((r) => r.left < end && r.right > start).sort((a, b) => a.top - b.top);
+      let coveredTo = -Infinity;
+      for (const { top, bottom } of intervals) {
+        area += (end - start) * Math.max(0, bottom - Math.max(top, coveredTo));
+        coveredTo = Math.max(coveredTo, bottom);
+      }
+    }
+    return area;
+  }
+
   class MathLessonPlayer {
     constructor(container, lesson, opts = {}) {
       this.container = typeof container === 'string' ? document.querySelector(container) : container;
       this.lesson = lesson;
       this.opts = opts;
       this.index = clamp(opts.startSlide || 0, 0, Math.max(0, (lesson.slides || []).length - 1));
-      const reduceMotion = global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      this.animEnabled = opts.anim !== undefined ? Boolean(opts.anim) : !reduceMotion;
-      this.theme = opts.theme || 'light';
+      this.motionQuery = global.matchMedia?.('(prefers-reduced-motion: reduce)');
+      this.motionRequested = opts.anim !== false;
+      this.animEnabled = Boolean(this.motionRequested && !this.motionQuery?.matches);
+      this.theme = opts.theme === 'dark' ? 'dark' : 'light';
       this.qaMode = Boolean(opts.qaMode);
       this.annotations = JSON.parse(JSON.stringify(opts.annotations || {}));
       this.inkOpen = false;
       this.activeSlideCtrl = null;
+      this.slideEl = null;
+      this.outgoingSlide = null;
       this.hideTimer = 0;
+      this.transitionTimer = 0;
+      this.qaTimer = 0;
 
       this._buildShell();
       this._bindEvents();
       this._resizeStage();
-      ensureKatex(() => hydrateMath(this.stageShell));
+      if (!opts.offline) ensureKatex(() => {
+        if (!this.root.isConnected) return;
+        hydrateMath(this.stageShell);
+        this._queueQA();
+      });
       this.go(this.index, 'none');
     }
 
     animMs(base) {
-      return this.animEnabled ? clamp(Math.round(base), 300, 800) : 0;
+      return this.animEnabled ? this.motionDuration(base) : 0;
+    }
+
+    motionDuration(base) {
+      const override = Number(this.currentSlide()?.animMs);
+      return clamp(Math.round(Number.isFinite(override) ? override : base), 300, 800);
+    }
+
+    setTheme(theme) {
+      const next = theme === 'dark' ? 'dark' : 'light';
+      if (this.theme === next) return;
+      this.theme = next;
+      this._syncControls();
+      this.activeSlideCtrl?.onThemeChange?.();
+      this.ink.render();
+    }
+
+    _syncMotion() {
+      const enabled = Boolean(this.motionRequested && !this.motionQuery?.matches);
+      if (!enabled && this.animEnabled) this.skip();
+      this.animEnabled = enabled;
+      this._syncControls();
     }
 
     _buildShell() {
@@ -1161,7 +1361,7 @@
                 <button class="mls-gbtn" data-ink="clear" title="清空批注">清空</button>
                 <button class="mls-gbtn" data-ink="close" title="关闭批注(保留笔迹)">完成</button>
               </div>
-              <div class="mls-qa-pill" style="display:none"></div>
+              <div class="mls-qa-pill" role="status" style="display:none"></div>
             </div>
           </div>
           <div class="mls-bar">
@@ -1177,11 +1377,15 @@
               <button class="mls-pbtn" data-act="anim" title="开关动画">动画</button>
               <button class="mls-pbtn" data-act="ink" title="手写批注 (P)">批注</button>
               <button class="mls-pbtn" data-act="reset" title="重置本页全部互动状态">重置</button>
-              <button class="mls-pbtn" data-act="theme" title="切换明亮/深色主题">明亮</button>
+              <div class="mls-segmented mls-theme" role="group" aria-label="课件主题">
+                <button class="mls-pbtn" data-theme-choice="light" aria-pressed="true">明亮</button>
+                <button class="mls-pbtn" data-theme-choice="dark" aria-pressed="false">深色</button>
+              </div>
               <button class="mls-pbtn" data-act="qa" title="检查填充率与字号">体检</button>
               <button class="mls-pbtn" data-act="fs" title="全屏演示 (F)">全屏</button>
             </div>
           </div>
+          <button class="mls-dock-reveal" type="button" aria-label="显示播放控制" title="显示播放控制"></button>
         </div>
       `);
       this.container.appendChild(this.root);
@@ -1191,6 +1395,7 @@
       this.inkLayer = this.root.querySelector('.mls-ink-layer');
       this.inkBar = this.root.querySelector('.mls-ink-bar');
       this.bar = this.root.querySelector('.mls-bar');
+      this.themeControl = this.bar.querySelector('.mls-theme');
       this.qaPill = this.root.querySelector('.mls-qa-pill');
 
       this.ink = new InkCanvas(this.inkLayer.querySelector('canvas'), {
@@ -1213,10 +1418,16 @@
       progress.disabled = total <= 1;
       this.root.querySelector('[data-act="prev"]').disabled = this.index === 0;
       this.root.classList.toggle('anim-off', !this.animEnabled);
-      this.root.querySelector('[data-act="anim"]').classList.toggle('active', this.animEnabled);
+      const motionButton = this.bar.querySelector('[data-act="anim"]');
+      motionButton.classList.toggle('active', this.animEnabled);
+      motionButton.disabled = Boolean(this.motionQuery?.matches);
+      motionButton.title = this.motionQuery?.matches ? '系统已减少动态效果' : '开关动画';
       this.root.querySelector('[data-act="ink"]').classList.toggle('active', this.inkOpen);
       this.root.querySelector('[data-act="qa"]').classList.toggle('active', this.qaMode);
-      this.root.querySelector('[data-act="theme"]').textContent = this.theme === 'dark' ? '深色' : '明亮';
+      this.themeControl.style.setProperty('--mls-segment-index', this.theme === 'dark' ? '1' : '0');
+      this.themeControl.querySelectorAll('[data-theme-choice]').forEach((button) => {
+        button.setAttribute('aria-pressed', String(button.dataset.themeChoice === this.theme));
+      });
       for (const [action, enabled] of [['anim', this.animEnabled], ['ink', this.inkOpen], ['qa', this.qaMode]]) {
         this.root.querySelector('[data-act="' + action + '"]').setAttribute('aria-pressed', String(enabled));
       }
@@ -1227,6 +1438,8 @@
     }
 
     _bindEvents() {
+      this._onMotionChange = () => this._syncMotion();
+      this.motionQuery?.addEventListener?.('change', this._onMotionChange);
       this._onResize = () => this._resizeStage();
       global.addEventListener('resize', this._onResize);
       if (global.ResizeObserver) {
@@ -1238,18 +1451,19 @@
         const btn = e.target.closest('button');
         if (!btn) return;
         const act = btn.dataset.act;
+        if (btn.dataset.themeChoice) {
+          this.setTheme(btn.dataset.themeChoice);
+          this.opts.onThemeChange?.(this.theme);
+          return;
+        }
         if (act === 'prev') this.prev();
         else if (act === 'next') this.next();
         else if (act === 'replay') this.replay();
         else if (act === 'skip') this.skip();
-        else if (act === 'anim') { this.animEnabled = !this.animEnabled; this._syncControls(); }
+        else if (act === 'anim') { this.motionRequested = !this.motionRequested; this._syncMotion(); }
         else if (act === 'ink') { this.inkOpen = !this.inkOpen; this._syncControls(); }
         else if (act === 'reset') this.resetSlide();
-        else if (act === 'theme') {
-          this.theme = this.theme === 'dark' ? 'light' : 'dark';
-          this._syncControls();
-          this.activeSlideCtrl?.onThemeChange && this.activeSlideCtrl.onThemeChange();
-        } else if (act === 'qa') {
+        else if (act === 'qa') {
           this.qaMode = !this.qaMode;
           this._syncControls();
           this._updateQA();
@@ -1286,7 +1500,8 @@
 
       this._onKeyDown = (e) => {
         if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
-        if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+        if (e.target?.closest?.('textarea, select, input:not([type="range"]), [contenteditable="true"]')) return;
+        if (e.target?.matches?.('input[type="range"]') && /^(Arrow|Home|End|Page)/.test(e.key)) return;
         if (e.key === ' ' && e.target?.closest?.('button,a,[role="button"]')) return;
         if (this.opts.captureKeys === false && !this.root.contains(document.activeElement) && document.fullscreenElement !== this.root) return;
         if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') {
@@ -1305,25 +1520,43 @@
       };
       global.addEventListener('keydown', this._onKeyDown);
 
-      this._onFsChange = () => {
-        const isFs = document.fullscreenElement === this.root;
-        this.root.classList.toggle('is-fullscreen', isFs);
-        this.bar.classList.toggle('autohide', isFs);
-        setTimeout(() => this._resizeStage(), 60);
-      };
-      document.addEventListener('fullscreenchange', this._onFsChange);
-
-      this.root.addEventListener('pointermove', () => {
+      const reveal = () => {
         if (!this.root.classList.contains('is-fullscreen')) return;
         this.bar.classList.add('peek');
         clearTimeout(this.hideTimer);
         this.hideTimer = setTimeout(() => this.bar.classList.remove('peek'), 2200);
+      };
+
+      this._onFsChange = () => {
+        const isFs = document.fullscreenElement === this.root;
+        this.root.classList.toggle('is-fullscreen', isFs);
+        this.bar.classList.toggle('autohide', isFs);
+        if (isFs) reveal();
+        else {
+          clearTimeout(this.hideTimer);
+          this.bar.classList.remove('peek');
+        }
+        this._resizeStage();
+      };
+      document.addEventListener('fullscreenchange', this._onFsChange);
+
+      this.root.addEventListener('pointermove', (event) => {
+        if (!this.root.classList.contains('is-fullscreen')) return;
+        const bottom = this.root.getBoundingClientRect().bottom;
+        if (event.clientY > bottom - 90) reveal();
+      }, { passive: true });
+      this.root.querySelector('.mls-dock-reveal').addEventListener('click', () => {
+        reveal();
+        this.bar.querySelector('[data-act="next"]').focus({ preventScroll: true });
       });
     }
 
     _resizeStage() {
-      const vw = Math.max(1, this.viewport.clientWidth - (this.root.classList.contains('is-fullscreen') ? 0 : 12));
-      const vh = Math.max(1, this.viewport.clientHeight - (this.root.classList.contains('is-fullscreen') ? 0 : 12));
+      const fullscreen = this.root.classList.contains('is-fullscreen');
+      const dockGutter = fullscreen ? this.bar.offsetHeight + 24 : 0;
+      this.viewport.style.paddingBottom = fullscreen ? dockGutter + 'px' : '';
+      const vw = Math.max(1, this.viewport.clientWidth - (fullscreen ? 14 : 12));
+      const vh = Math.max(1, this.viewport.clientHeight - (fullscreen ? dockGutter + 8 : 12));
       const scale = Math.min(vw / STAGE_W, vh / STAGE_H);
       this.stageScale = scale;
       this.stageShell.style.transform = `scale(${scale})`;
@@ -1363,15 +1596,32 @@
       }
     }
 
+    _clearOutgoing() {
+      clearTimeout(this.transitionTimer);
+      this.outgoingSlide?.remove();
+      this.outgoingSlide = null;
+    }
+
     replay() {
-      this.root.classList.remove('anim-skip');
-      this.go(this.index, 'none');
+      if (!this.slideEl || !this.animEnabled) return;
+      this._clearOutgoing();
+      const slide = this.slideEl;
+      slide.classList.remove('mls-anim-ready', 'enter-next', 'enter-prev');
+      void slide.offsetWidth;
+      slide.classList.add('mls-anim-ready');
+      this.activeSlideCtrl?.replayAnim?.();
+      this._queueQA();
     }
 
     skip() {
-      this.root.classList.add('anim-skip');
-      this.activeSlideCtrl?.skipAnim && this.activeSlideCtrl.skipAnim();
-      setTimeout(() => this.root.classList.remove('anim-skip'), 60);
+      this._clearOutgoing();
+      this.activeSlideCtrl?.skipAnim?.();
+      for (const animation of this.slideEl?.getAnimations?.({ subtree: true }) || []) {
+        if (animation.playState === 'running' && Number.isFinite(animation.effect?.getComputedTiming().endTime)) {
+          animation.finish();
+        }
+      }
+      this._updateQA();
     }
 
     resetSlide() {
@@ -1379,38 +1629,66 @@
       const sid = this.currentSlide()?.id || String(this.index);
       delete this.annotations[sid];
       if (this.activeSlideCtrl?.reset) this.activeSlideCtrl.reset();
-      else this.replay();
+      else this.go(this.index, 'none');
+      this._queueQA();
     }
 
     go(idx, dir = 'none') {
       const slides = this.lesson.slides || [];
       if (!slides.length) return;
-      this.activeSlideCtrl?.destroy && this.activeSlideCtrl.destroy();
+      this._clearOutgoing();
+      this.activeSlideCtrl?.destroy?.();
       this.activeSlideCtrl = null;
-      this.index = clamp(idx, 0, slides.length - 1);
+      const previous = this.slideEl;
+      const nextIndex = clamp(idx, 0, slides.length - 1);
+      const turn = this.animEnabled && previous && nextIndex !== this.index && (dir === 'next' || dir === 'prev');
+      this.index = nextIndex;
       const slide = slides[this.index];
 
-      this.slideHost.innerHTML = '';
-      const slideEl = el(`<section class="mls-slide ${this.animEnabled ? 'mls-anim-ready' : ''}"></section>`);
-      if (this.animEnabled && dir === 'next') slideEl.classList.add('enter-next');
-      if (this.animEnabled && dir === 'prev') slideEl.classList.add('enter-prev');
+      const slideEl = el('<section class="mls-slide"></section>');
+      this.slideEl = slideEl;
+      slideEl.style.setProperty('--mls-d1', this.motionDuration(350) + 'ms');
+      slideEl.style.setProperty('--mls-d2', this.motionDuration(480) + 'ms');
+      if (this.animEnabled) slideEl.classList.add('mls-anim-ready');
+      if (turn) {
+        const hadFocus = previous.contains(document.activeElement);
+        previous.classList.remove('mls-anim-ready', 'enter-next', 'enter-prev');
+        previous.classList.add('mls-slide-exit', 'exit-' + dir);
+        previous.style.setProperty('--mls-d2', this.motionDuration(480) + 'ms');
+        previous.inert = true;
+        previous.setAttribute('aria-hidden', 'true');
+        if (hadFocus) this.root.focus({ preventScroll: true });
+        this.outgoingSlide = previous;
+        this.transitionTimer = setTimeout(() => this._clearOutgoing(), this.motionDuration(480));
+        slideEl.classList.add('enter-' + dir);
+      } else {
+        previous?.remove();
+      }
 
       this.slideHost.appendChild(slideEl);
       this.activeSlideCtrl = this._renderSlide(slideEl, slide, this.index, slides.length);
+      if (slide.type !== 'graph') {
+        slideEl.querySelector('.mls-title-hero, .mls-slide-body .mls-card, .mls-qcard, .mls-table-box')?.classList.add('mls-glass-focus');
+      }
 
-      // Stagger entrance animations (max 300ms delay so total <= 0.8s)
+      const delayBudget = 800 - Math.max(this.motionDuration(350), this.motionDuration(480));
       slideEl.querySelectorAll('.a-rise,.a-pop').forEach((node, i) => {
-        node.style.setProperty('--dl', Math.min(i * 55, 300) + 'ms');
+        node.style.setProperty('--mls-stagger', Math.min(i * 45, 240, delayBudget) + 'ms');
       });
+      slideEl.style.setProperty('--mls-highlight-delay', Math.min(120, delayBudget) + 'ms');
       hydrateMath(slideEl);
 
-      // Load per-slide ink annotations
       const sid = slide.id || String(this.index);
       this.ink.setStrokes(this.annotations[sid] || []);
       this._syncControls();
-      this.opts.onSlideChange && this.opts.onSlideChange(this.index, slide);
+      this.opts.onSlideChange?.(this.index, slide);
+      this._queueQA();
+    }
 
-      setTimeout(() => this._updateQA(), 120);
+    _queueQA() {
+      clearTimeout(this.qaTimer);
+      if (!this.qaMode) return;
+      this.qaTimer = setTimeout(() => this._updateQA(), this.animEnabled ? 800 : 0);
     }
 
     _updateQA() {
@@ -1418,26 +1696,30 @@
         this.qaPill.style.display = 'none';
         return;
       }
-      const body = this.slideHost.querySelector('.mls-slide-body, .mls-title-grid');
+      const body = this.slideEl?.querySelector('.mls-slide-body, .mls-title-grid');
       if (!body) return;
-      const bRect = body.getBoundingClientRect();
-      const bArea = Math.max(1, bRect.width * bRect.height);
-      const cards = Array.from(body.querySelectorAll('.mls-card, .mls-title-hero, .mls-obj-card, .mls-graph-wrap, .mls-qcard, .mls-table-box'));
-      let covered = 0;
-      cards.forEach((c) => {
-        const r = c.getBoundingClientRect();
-        covered += r.width * r.height;
-      });
-      const fillPct = Math.min(100, Math.round((covered / bArea) * 100));
-      let minFont = 99;
-      body.querySelectorAll('p, li, td, button, .mls-step-body, .mls-qstem').forEach((n) => {
-        if (!n.textContent.trim()) return;
-        const fs = parseFloat(getComputedStyle(n).fontSize);
-        if (fs > 0 && fs < minFont) minFont = fs;
-      });
+      const bounds = body.getBoundingClientRect();
+      const fillPct = Math.round(visibleCardArea(body, bounds) / Math.max(1, bounds.width * bounds.height) * 100);
+      const smallest = (selector) => {
+        let size = Infinity;
+        for (const node of body.querySelectorAll(selector)) {
+          if (node.textContent.trim() && node.getClientRects().length) {
+            size = Math.min(size, parseFloat(getComputedStyle(node).fontSize));
+          }
+        }
+        return Number.isFinite(size) ? Math.round(size * 10) / 10 : null;
+      };
+      const minFont = smallest('p, li, td, th, button, .mls-step-body, .mls-qstem, .mls-readout-lbl');
+      const minMath = smallest('.mls-math');
+      const passes = fillPct >= 80 && (minFont ?? 18) >= 18 && (minMath ?? 20) >= 20;
+      this.qaPill.dataset.result = passes ? 'pass' : 'check';
+      this.qaPill.dataset.fill = String(fillPct);
+      this.qaPill.dataset.textSize = minFont ?? '';
+      this.qaPill.dataset.mathSize = minMath ?? '';
       this.qaPill.style.display = 'block';
-      this.qaPill.style.color = fillPct >= 80 && minFont >= 18 ? '#34d399' : '#fbbf24';
-      this.qaPill.textContent = `QA 体检：填充率 ${fillPct}%（目标≥80%） · 最小字号 ${Math.round(minFont)}px（目标≥18px）`;
+      this.qaPill.textContent = '体检 · 填充率 ' + fillPct + '%'
+        + (minFont ? ' · 正文 ' + minFont + 'px' : '')
+        + (minMath ? ' · 公式 ' + minMath + 'px' : '');
     }
 
     _headerHTML(slide, idx, total) {
@@ -1476,7 +1758,7 @@
         : (this.lesson.design?.literacy || []);
       root.innerHTML = `
         <div class="mls-title-grid">
-          <div class="mls-title-hero a-rise">
+          <div class="mls-title-hero a-rise a-rise-primary">
             <div>
               <span class="mls-badge">${esc(slide.section || `${this.lesson.textbook || ''} · ${this.lesson.grade || ''}`)}</span>
               <h1 class="mls-title-main">${richHTML(slide.title || this.lesson.topic)}</h1>
@@ -1507,18 +1789,18 @@
           <div class="mls-concept-grid">
             <div class="mls-col">
               ${slide.lead ? `<div class="mls-card mls-card-accent a-rise"><h2 class="mls-card-title">问题情境</h2><div>${richHTML(slide.lead)}</div></div>` : ''}
-              <div class="mls-card a-rise">
+              <div class="mls-card a-rise${slide.definition ? '' : ' a-rise-primary'}">
                 <h2 class="mls-card-title">核心要点</h2>
                 <ul class="mls-list">${(slide.points || []).map((p) => `<li>${richHTML(p)}</li>`).join('')}</ul>
               </div>
             </div>
             <div class="mls-col">
               ${slide.definition ? `
-                <div class="mls-card mls-card-rose a-rise">
+                <div class="mls-card mls-card-rose a-rise a-rise-primary">
                   <h2 class="mls-card-title" style="color:var(--mls-rose)">${esc(slide.definition.label || '核心定义')}</h2>
                   <div>${richHTML(slide.definition.text || '')}</div>
                 </div>` : ''}
-              ${slide.formula ? `<div class="mls-card a-rise"><div class="mls-formula-box">${richHTML('$$' + slide.formula + '$$')}</div></div>` : ''}
+              ${slide.formula ? `<div class="mls-card a-rise a-rise-primary"><div class="mls-formula-box">${richHTML('$$' + slide.formula + '$$')}</div></div>` : ''}
               ${slide.think ? `
                 <div class="mls-card mls-card-teal a-rise">
                   <h2 class="mls-card-title" style="color:var(--mls-teal)">辨析思考</h2>
@@ -1550,142 +1832,170 @@
     }
 
     _renderGraph(root, slide, idx, total) {
-      const g = slide.graph || {};
-      const params = Array.isArray(g.params) ? g.params : [];
-      const readouts = Array.isArray(g.readouts) ? g.readouts : [];
-      const observes = Array.isArray(slide.observe) ? slide.observe : [];
-
+      const graph = slide.graph || {};
+      const params = Array.isArray(graph.params) ? graph.params : [];
+      const readouts = Array.isArray(graph.readouts) ? graph.readouts : [];
+      const observations = Array.isArray(slide.observe) ? slide.observe : [];
+      const hasSide = slide.task || graph.display || params.length || readouts.length || observations.length;
+      const compact = hasSide && !params.length && !readouts.length && !graph.display;
       root.innerHTML = `
         ${this._headerHTML(slide, idx, total)}
         <div class="mls-slide-body">
-          <div class="mls-graph-layout">
-            <div class="mls-graph-slot a-pop" style="min-height:0;display:flex;flex-direction:column"></div>
-            <div class="mls-graph-side">
-              ${slide.task ? `<div class="mls-card mls-card-accent a-rise" style="padding:12px 16px"><h2 class="mls-card-title" style="margin-bottom:4px">探究任务</h2><div style="font-size:20px">${richHTML(slide.task)}</div></div>` : ''}
-              ${g.display ? `<div class="mls-card a-rise" style="padding:10px 14px"><div class="mls-formula-box mls-dyn-formula" style="padding:10px 12px"></div></div>` : ''}
-              ${params.length ? `
-                <div class="mls-card a-rise" style="padding:12px 14px;gap:8px">
-                  <div style="display:flex;align-items:center;justify-content:space-between">
-                    <h2 class="mls-card-title" style="margin:0">参数联动</h2>
-                    <button class="mls-gbtn mls-auto-btn" title="自动扫描参数演示">自动演示</button>
-                  </div>
-                  <div class="mls-param-list" style="display:flex;flex-direction:column;gap:8px"></div>
-                </div>` : ''}
-              ${readouts.length ? `<div class="mls-card a-rise" style="padding:12px 14px"><div class="mls-readout-grid"></div></div>` : ''}
-              ${observes.length ? `
-                <div class="mls-card mls-card-teal a-rise" style="padding:12px 14px;flex:1;gap:8px">
-                  <h2 class="mls-card-title" style="margin:0;color:var(--mls-teal)">观察与归纳</h2>
-                  <div class="mls-obs-list" style="display:flex;flex-direction:column;gap:8px"></div>
-                </div>` : ''}
-            </div>
+          <div class="mls-graph-layout ${!hasSide ? 'is-wide' : compact ? 'is-compact' : ''}">
+            <div class="mls-graph-slot"></div>
+            ${hasSide ? `<div class="mls-graph-side">
+              ${slide.task ? `<div class="mls-card mls-graph-task a-rise a-rise-primary">
+                <h2 class="mls-card-title">探究任务</h2><div>${richHTML(slide.task)}</div>
+              </div>` : ''}
+              ${graph.display ? '<div class="mls-formula-box mls-graph-formula a-rise a-rise-primary"><span class="mls-math mls-math-display" data-tex=""></span></div>' : ''}
+              ${params.length ? `<div class="mls-card mls-graph-parameters a-rise">
+                <div class="mls-param-heading">
+                  <h2 class="mls-card-title">参数联动</h2>
+                  <button class="mls-gbtn mls-auto-btn" aria-pressed="false">自动演示</button>
+                </div>
+                <div class="mls-param-list"></div>
+              </div>` : ''}
+              ${readouts.length ? '<div class="mls-card mls-graph-readouts a-rise"><div class="mls-readout-grid"></div></div>' : ''}
+              ${observations.length ? `<div class="mls-card mls-graph-observation a-rise">
+                <h2 class="mls-card-title">观察与归纳</h2>
+                <div class="mls-obs-list"></div>
+              </div>` : ''}
+            </div>` : ''}
           </div>
         </div>
       `;
 
-      const slot = root.querySelector('.mls-graph-slot');
-      const gw = new GraphWidget(slot, g, this);
-
-      const dynFormula = root.querySelector('.mls-dyn-formula');
+      const widget = new GraphWidget(root.querySelector('.mls-graph-slot'), graph, this);
+      const formula = root.querySelector('.mls-graph-formula [data-tex]');
       const readoutGrid = root.querySelector('.mls-readout-grid');
-      const compiledReadouts = readouts.map((r) => ({ ...r, _fn: compileExpr(r.expr) }));
-
-      const updateDerived = (pvals) => {
-        if (dynFormula && g.display) {
-          let tex = g.display;
-          params.forEach((p, i) => {
-            const col = p.color || PARAM_COLORS[i % PARAM_COLORS.length];
-            tex = tex.split(`{${p.name}}`).join(`\\textcolor{${col}}{${fmt(pvals[p.name], p.digits ?? 2)}}`);
-          });
-          dynFormula.innerHTML = `<span class="mls-math mls-math-display" data-tex="${esc(tex)}"></span>`;
-          hydrateMath(dynFormula);
-        }
-        if (readoutGrid) {
-          readoutGrid.innerHTML = compiledReadouts.map((r) => {
-            const val = r._fn(pvals);
-            return `<div class="mls-readout-item"><span class="mls-readout-lbl">${richHTML(r.label || '')}</span><span class="mls-readout-val">${fmt(val, r.digits ?? 2)}${esc(r.unit || '')}</span></div>`;
-          }).join('');
-          hydrateMath(readoutGrid);
-        }
-      };
+      const readings = readouts.map((item) => {
+        const card = el(`<div class="mls-readout-item">
+          <span class="mls-readout-lbl">${richHTML(item.label || '')}</span><span class="mls-readout-val"></span>
+        </div>`);
+        readoutGrid.appendChild(card);
+        return { element: card.lastElementChild, evaluate: compileExpr(item.expr), digits: item.digits ?? 2, unit: item.unit || '' };
+      });
 
       const paramList = root.querySelector('.mls-param-list');
-      const sliderMap = {};
-      params.forEach((p, i) => {
-        const col = p.color || PARAM_COLORS[i % PARAM_COLORS.length];
+      const sliderMap = new Map();
+      const autoButton = root.querySelector('.mls-auto-btn');
+      function setAutoState(running) {
+        if (!autoButton) return;
+        autoButton.textContent = running ? '暂停' : '自动演示';
+        autoButton.classList.toggle('active', running);
+        autoButton.setAttribute('aria-pressed', String(running));
+      }
+      widget.onAutoStop = () => setAutoState(false);
+
+      function updateSlider(param, value) {
+        const row = sliderMap.get(param.name);
+        const position = clamp((Number(value) - param.min) / Math.max(Number.EPSILON, param.max - param.min), 0, 1);
+        row.control.style.setProperty('--mls-slider-fill', (position * 100) + '%');
+        const formatted = fmt(value, param.digits ?? 2);
+        if (row.bubble.textContent !== formatted) row.bubble.textContent = formatted;
+      }
+
+      params.forEach((param, i) => {
+        const color = param.color || PARAM_COLORS[i % PARAM_COLORS.length];
         const row = el(`
-          <div class="mls-param-row" style="--p-col:${col}">
-            <div class="mls-param-top">
-              <span style="color:${col}">${richHTML('$' + (p.tex || p.name) + '$')}</span>
-              <span class="mls-pval" style="color:${col}">${fmt(gw.params[p.name], p.digits ?? 2)}</span>
+          <div class="mls-param-row">
+            <span class="mls-param-label">${richHTML('$' + (param.tex || param.name) + '$')}</span>
+            <div class="mls-slider-control">
+              <output class="mls-pval" aria-hidden="true"></output>
+              <input type="range" aria-label="调整参数 ${esc(param.name)}" min="${param.min}"
+                max="${param.max}" step="${param.step || 0.05}" value="${widget.params[param.name]}">
             </div>
-            <input type="range" aria-label="调整参数 ${esc(p.name)}" min="${p.min}" max="${p.max}" step="${p.step || 0.05}" value="${gw.params[p.name]}">
           </div>
         `);
-        const inp = row.querySelector('input');
-        const valEl = row.querySelector('.mls-pval');
-        inp.addEventListener('input', () => {
-          gw.stopAutoPlay();
-          const btn = root.querySelector('.mls-auto-btn');
-          if (btn) btn.textContent = '自动演示';
-          const v = Number(inp.value);
-          valEl.textContent = fmt(v, p.digits ?? 2);
-          gw.setParam(p.name, v);
+        const input = row.querySelector('input');
+        const control = row.querySelector('.mls-slider-control');
+        control.style.setProperty('--p-col', readableChartColor(color, this.theme));
+        sliderMap.set(param.name, { input, control, color, bubble: row.querySelector('output') });
+        updateSlider(param, widget.params[param.name]);
+        input.addEventListener('input', () => {
+          widget.stopAutoPlay();
+          if (widget.animProgress < 1) widget.skipAnim();
+          const value = Number(input.value);
+          updateSlider(param, value);
+          widget.setParam(param.name, value);
         });
-        sliderMap[p.name] = { inp, valEl, digits: p.digits ?? 2 };
         paramList.appendChild(row);
       });
 
-      const autoBtn = root.querySelector('.mls-auto-btn');
-      if (autoBtn && params.length) {
-        const animTarget = params.find((p) => p.animate) || params[0];
-        autoBtn.onclick = () => {
-          const running = gw.toggleAutoPlay(animTarget.name, (v) => {
-            const s = sliderMap[animTarget.name];
-            if (s) { s.inp.value = String(v); s.valEl.textContent = fmt(v, s.digits); }
-          });
-          autoBtn.textContent = running ? '暂停' : '自动演示';
-          autoBtn.classList.toggle('active', running);
-        };
+      const updateDerived = (values) => {
+        if (formula) {
+          let tex = graph.display;
+          for (const param of params) {
+            const color = readableChartColor(sliderMap.get(param.name).color, this.theme);
+            tex = tex.split('{' + param.name + '}')
+              .join('\\textcolor{' + color + '}{' + fmt(values[param.name], param.digits ?? 2) + '}');
+          }
+          if (formula.dataset.tex !== tex) {
+            formula.dataset.tex = tex;
+            renderTexInto(formula, tex, true);
+          }
+        }
+        for (const reading of readings) {
+          const value = fmt(reading.evaluate(values), reading.digits) + reading.unit;
+          if (reading.element.textContent !== value) reading.element.textContent = value;
+        }
+      };
+
+      if (autoButton) {
+        const target = params.find((param) => param.animate) || params[0];
+        autoButton.onclick = () => setAutoState(widget.toggleAutoPlay(target.name, (value) => {
+          const row = sliderMap.get(target.name);
+          row.input.value = String(value);
+          updateSlider(target, value);
+        }));
       }
 
       const obsList = root.querySelector('.mls-obs-list');
-      if (obsList) {
-        observes.forEach((o) => {
-          const box = el(`
-            <div class="mls-think-box" style="padding:9px 12px">
-              <div style="font-size:19px">${richHTML(o.q || '')}</div>
-              <button class="mls-reveal-btn" style="padding:4px 10px">查看结论</button>
-              <div class="mls-reveal-ans" style="display:none;font-size:19px">${richHTML(o.a || '')}</div>
-            </div>
-          `);
-          const b = box.querySelector('button'), a = box.querySelector('.mls-reveal-ans');
-          b.onclick = () => {
-            const open = a.style.display === 'none';
-            a.style.display = open ? 'block' : 'none';
-            b.textContent = open ? '收起结论' : '查看结论';
-            hydrateMath(a);
-          };
-          obsList.appendChild(box);
-        });
-      }
+      observations.forEach((observation) => {
+        const box = el(`<div class="mls-observation">
+          <div>${richHTML(observation.q || '')}</div>
+          <button class="mls-reveal-btn" aria-expanded="false">查看结论</button>
+          <div class="mls-reveal-ans" hidden>${richHTML(observation.a || '')}</div>
+        </div>`);
+        const button = box.querySelector('button');
+        const answer = box.querySelector('.mls-reveal-ans');
+        button.onclick = () => {
+          answer.hidden = !answer.hidden;
+          button.textContent = answer.hidden ? '查看结论' : '收起结论';
+          button.setAttribute('aria-expanded', String(!answer.hidden));
+          if (!answer.hidden) hydrateMath(answer);
+          this._queueQA();
+        };
+        obsList.appendChild(box);
+      });
 
-      gw.onParamChange = (pvals) => updateDerived(pvals);
-      updateDerived(gw.params);
+      widget.onParamChange = updateDerived;
+      updateDerived(widget.params);
 
       return {
-        skipAnim: () => gw.skipAnim(),
-        onThemeChange: () => gw.draw(),
-        reset: () => {
-          gw.reset();
-          if (autoBtn) { autoBtn.textContent = '自动演示'; autoBtn.classList.remove('active'); }
-          params.forEach((p) => {
-            const s = sliderMap[p.name];
-            if (s) { s.inp.value = String(gw.params[p.name]); s.valEl.textContent = fmt(gw.params[p.name], s.digits); }
-          });
-          root.querySelectorAll('.mls-obs-list .mls-reveal-ans').forEach((a) => { a.style.display = 'none'; });
-          root.querySelectorAll('.mls-obs-list .mls-reveal-btn').forEach((b) => { b.textContent = '查看结论'; });
+        skipAnim: () => widget.skipAnim(),
+        replayAnim: () => widget.playEntryAnim(),
+        onThemeChange: () => {
+          for (const { control, color } of sliderMap.values()) {
+            control.style.setProperty('--p-col', readableChartColor(color, this.theme));
+          }
+          widget.resize();
+          updateDerived(widget.params);
         },
-        destroy: () => gw.destroy(),
+        reset: () => {
+          widget.reset();
+          setAutoState(false);
+          for (const param of params) {
+            sliderMap.get(param.name).input.value = String(widget.params[param.name]);
+            updateSlider(param, widget.params[param.name]);
+          }
+          root.querySelectorAll('.mls-obs-list .mls-reveal-ans').forEach((answer) => { answer.hidden = true; });
+          root.querySelectorAll('.mls-obs-list .mls-reveal-btn').forEach((button) => {
+            button.textContent = '查看结论';
+            button.setAttribute('aria-expanded', 'false');
+          });
+        },
+        destroy: () => widget.destroy(),
       };
     }
 
@@ -1769,6 +2079,7 @@
 
       const renderStepsState = (animateIdx = -1) => {
         items.forEach((it, i) => {
+          it.hidden = i >= shown;
           it.classList.toggle('shown', i < shown);
           it.classList.toggle('current', i === shown - 1);
           it.classList.toggle('just-shown', i === animateIdx && this.animEnabled);
@@ -1776,7 +2087,13 @@
         statusEl.textContent = `步骤 ${shown} / ${steps.length}`;
         if (gw) gw.setVisibleStep(shown);
         if (shown > 0 && items[shown - 1]) {
-          items[shown - 1].scrollIntoView({ block: 'nearest', behavior: this.animEnabled ? 'smooth' : 'auto' });
+          const list = root.querySelector('.mls-steps-list');
+          const current = items[shown - 1];
+          const top = current.offsetTop - list.offsetTop;
+          if (top < list.scrollTop) list.scrollTop = top;
+          else if (top + current.offsetHeight > list.scrollTop + list.clientHeight) {
+            list.scrollTop = top + current.offsetHeight - list.clientHeight;
+          }
         }
       };
 
@@ -1822,8 +2139,18 @@
       return {
         advance,
         retreat,
-        skipAnim: () => { stopPlay(); gw && gw.skipAnim(); },
-        onThemeChange: () => gw && gw.draw(),
+        skipAnim: () => { stopPlay(); gw?.skipAnim(); },
+        replayAnim: () => {
+          stopPlay();
+          const current = items[shown - 1];
+          if (current) {
+            current.classList.remove('just-shown');
+            void current.offsetWidth;
+            current.classList.add('just-shown');
+          }
+          gw?.playEntryAnim();
+        },
+        onThemeChange: () => gw?.resize(),
         reset: () => { stopPlay(); shown = steps.length ? 1 : 0; renderStepsState(0); scratch && scratch.clear(); gw && gw.reset(); },
         destroy: () => { stopPlay(); gw && gw.destroy(); },
       };
@@ -2019,14 +2346,19 @@
       let paths = '';
       for (let i = 0; i < count; i++) {
         const y2 = (520 / (count + 1)) * (i + 1);
-        paths += `<path class="mls-mm-path" style="--dl:${120 + i * 70}ms" d="M 188 260 C 235 260, 235 ${y2}, 268 ${y2}" />`;
+        const delay = Math.min(90 + i * 45, 800 - this.motionDuration(480));
+        paths += `<path class="mls-mm-path" style="--mls-line-delay:${delay}ms" d="M 188 260 C 235 260, 235 ${y2}, 268 ${y2}" />`;
       }
       svg.innerHTML = paths;
       return {};
     }
 
     destroy() {
-      this.activeSlideCtrl?.destroy && this.activeSlideCtrl.destroy();
+      this.activeSlideCtrl?.destroy?.();
+      this._clearOutgoing();
+      clearTimeout(this.hideTimer);
+      clearTimeout(this.qaTimer);
+      this.motionQuery?.removeEventListener?.('change', this._onMotionChange);
       global.removeEventListener('resize', this._onResize);
       global.removeEventListener('keydown', this._onKeyDown);
       document.removeEventListener('fullscreenchange', this._onFsChange);
