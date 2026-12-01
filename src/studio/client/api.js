@@ -23,8 +23,13 @@ export function openEvents() {
   return new EventSource("/api/events?" + new URLSearchParams({ token }))
 }
 
-export function exportUrl(entry, format) {
+export function exportUrl(entry, format, appearance = null) {
   const query = new URLSearchParams({ token, version: entry.version })
+  if (format === "html" && appearance) {
+    if (appearance.theme) query.set("theme", appearance.theme)
+    if (appearance.palette) query.set("palette", appearance.palette)
+    if (appearance.accent) query.set("accent", appearance.accent)
+  }
   return topicPath(entry.topicId, "/export/" + format + "?" + query)
 }
 

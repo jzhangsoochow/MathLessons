@@ -40,6 +40,9 @@ function diffSlideFields(a, b) {
     branches: '思维导图',
     homework: '分层作业',
     objectives: '学习目标',
+    literacy: '核心素养',
+    center: '中心主题',
+    style: '版式微调',
   };
   for (const k of keys) {
     if (k === 'id') continue;

@@ -164,10 +164,10 @@ export function useStudio() {
     })
   }
 
-  function updateDesign(design) {
+  function queueLessonDraft(nextLesson) {
     const previous = active.current
     if (!previous || previous.historical || busyRef.current) return
-    const next = { ...previous, isDraft: true, lesson: { ...previous.lesson, design } }
+    const next = { ...previous, isDraft: true, lesson: nextLesson }
     active.current = next
     setEntry(next)
     setDraftStatus("saving")
@@ -178,6 +178,18 @@ export function useStudio() {
     queue.timer = setTimeout(() => {
       flushDraft().catch((error) => notify("草稿保存失败 · " + error.message, "error"))
     }, 600)
+  }
+
+  function updateDesign(design) {
+    const previous = active.current
+    if (!previous) return
+    queueLessonDraft({ ...previous.lesson, design })
+  }
+
+  function updateSlides(slides) {
+    const previous = active.current
+    if (!previous) return
+    queueLessonDraft({ ...previous.lesson, slides })
   }
 
   function retryDraft() {
@@ -255,7 +267,7 @@ export function useStudio() {
 
   return {
     library, entry, ready, loadError, connection, editing, draftStatus, busy, notice,
-    boot, selectTopic, importTopic, toggleEditing, updateDesign, commitDraft, discardDraft,
+    boot, selectTopic, importTopic, toggleEditing, updateDesign, updateSlides, commitDraft, discardDraft,
     restoreVersion, pinVersion, saveAnnotations, retryDraft, notify,
   }
 }

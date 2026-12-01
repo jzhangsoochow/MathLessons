@@ -150,7 +150,15 @@ async function main() {
     let outPath = '';
     if (format === 'html') {
       outPath = path.join(outDir, `${safeName}-v${data.version}-课件.html`);
-      fs.writeFileSync(outPath, buildStandaloneSlideHtml(data.lesson, { theme: flags.theme || 'light' }), 'utf8');
+      fs.writeFileSync(
+        outPath,
+        buildStandaloneSlideHtml(data.lesson, {
+          theme: flags.theme || 'light',
+          palette: flags.palette || 'obsidian',
+          accent: flags.accent || 'auto',
+        }),
+        'utf8'
+      );
     } else if (format === 'docx') {
       outPath = path.join(outDir, `${safeName}-v${data.version}-教案.docx`);
       fs.writeFileSync(outPath, buildLessonDocxBuffer(data.lesson));

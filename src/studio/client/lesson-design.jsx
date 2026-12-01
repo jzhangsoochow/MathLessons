@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react"
 import { BadgeCheck, CircleAlert, Eye, FileText, PencilLine, Save, Trash2 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -46,8 +47,14 @@ function Process({ stages, onSlide }) {
             </div>
             <div className="page-links">
               {(stage.slides || []).map((page) => (
-                <Button key={page} size="sm" variant="outline" onClick={() => onSlide(page - 1)}
-                  aria-label={"查看课件第 " + page + " 页"}>
+                <Button
+                  key={page}
+                  size="sm"
+                  variant="outline"
+                  className="slide-chip"
+                  onClick={() => onSlide(page - 1)}
+                  aria-label={"查看课件第 " + page + " 页"}
+                >
                   <FileText aria-hidden="true" />P{page}
                 </Button>
               ))}
@@ -130,7 +137,7 @@ function PlanEditor({ design, onChange, disabled }) {
 
   return (
     <fieldset className="plan-editor" disabled={disabled}>
-      <p className="editor-hint">编辑内容自动保存为草稿。用 <code>$…$</code> 输入数学公式。</p>
+      <p className="editor-hint">编辑内容自动保存为草稿。使用 <code>$…$</code> 输入行内数学公式。</p>
       {field(editorFields[0])}
       <section aria-labelledby="process-editor-title" id={sectionId("process")}>
         <h2 id="process-editor-title">教学过程</h2>
@@ -142,14 +149,21 @@ function PlanEditor({ design, onChange, disabled }) {
                 <Input defaultValue={stage.stage} onChange={(event) => updateStage(stage.id, "stage", event.target.value)} />
               </label>
               <label className="field"><span>时长（分钟）</span>
-                <Input type="number" min="0" step="1" defaultValue={stage.minutes}
-                  onChange={(event) => updateStage(stage.id, "minutes", Number(event.target.value) || 0)} />
+                <Input
+                  type="number"
+                  min="0"
+                  step="1"
+                  defaultValue={stage.minutes}
+                  onChange={(event) => updateStage(stage.id, "minutes", Number(event.target.value) || 0)}
+                />
               </label>
             </div>
             {[["teacher", "教师活动"], ["student", "学生活动"], ["intent", "设计意图"]].map(([name, label]) => (
               <label className="field" key={name}><span>{label}</span>
-                <Textarea defaultValue={stage[name] || ""}
-                  onChange={(event) => updateStage(stage.id, name, event.target.value)} />
+                <Textarea
+                  defaultValue={stage[name] || ""}
+                  onChange={(event) => updateStage(stage.id, name, event.target.value)}
+                />
               </label>
             ))}
           </fieldset>
@@ -179,8 +193,38 @@ function PlanStatus({ entry, draftStatus, onRetry }) {
   return entry.validation?.ok ? <span className="plan-status"><BadgeCheck />已通过校验</span> : null
 }
 
+function useActiveSection(enabled, topicKey) {
+  const [activeId, setActiveId] = useState(outline[0][0])
+
+  useEffect(() => {
+    setActiveId(outline[0][0])
+    if (!enabled || typeof IntersectionObserver === "undefined") return undefined
+    const elements = outline.map(([id]) => document.getElementById(sectionId(id))).filter(Boolean)
+    if (!elements.length) return undefined
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((item) => item.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)
+        if (visible.length) {
+          const hit = visible[0].target.id.replace(/^lesson-/, "")
+          setActiveId(hit)
+        }
+      },
+      { rootMargin: "-18% 0px -65% 0px", threshold: 0 }
+    )
+    elements.forEach((node) => observer.observe(node))
+    return () => observer.disconnect()
+  }, [enabled, topicKey])
+
+  return activeId
+}
+
 export function LessonDesign({ studio, onSlide, onAction }) {
   const { entry, editing, busy, draftStatus, toggleEditing, updateDesign } = studio
+  const activeSection = useActiveSection(!editing, entry.topicId + ":" + entry.version)
+
   return (
     <div className="design-layout">
       <div className="plan-column">
@@ -196,8 +240,12 @@ export function LessonDesign({ studio, onSlide, onAction }) {
                   <Trash2 aria-hidden="true" />放弃草稿
                 </Button>
               )}
-              <Button size="sm" variant={editing || entry.isDraft ? "outline" : "default"} disabled={busy}
-                onClick={() => toggleEditing(!editing)}>
+              <Button
+                size="sm"
+                variant={editing || entry.isDraft ? "outline" : "default"}
+                disabled={busy}
+                onClick={() => toggleEditing(!editing)}
+              >
                 {editing ? <Eye aria-hidden="true" /> : <PencilLine aria-hidden="true" />}
                 {editing ? "预览教案" : "编辑教案"}
               </Button>
@@ -222,7 +270,16 @@ export function LessonDesign({ studio, onSlide, onAction }) {
           <nav aria-label="教案目录">
             <h2>教案目录</h2>
             <ul>
-              {outline.map(([id, label]) => <li key={id}><a href={"#" + sectionId(id)}>{label}</a></li>)}
+              {outline.map(([id, label]) => (
+                <li key={id}>
+                  <a
+                    href={"#" + sectionId(id)}
+                    aria-current={activeSection === id ? "location" : undefined}
+                  >
+                    {label}
+                  </a>
+                </li>
+              ))}
             </ul>
           </nav>
         </Card>

@@ -369,8 +369,10 @@ export function createStudioRequestHandler(store, { authToken, sseClients = new 
 
         if (format === 'html') {
           const theme = urlObj.searchParams.get('theme') || store.getConfig().theme || 'light';
+          const palette = urlObj.searchParams.get('palette') || 'obsidian';
+          const accent = urlObj.searchParams.get('accent') || 'auto';
           const annotations = store.getAnnotations(topicId, data.version);
-          const html = buildStandaloneSlideHtml(data.lesson, { theme, annotations });
+          const html = buildStandaloneSlideHtml(data.lesson, { theme, palette, accent, annotations });
           const outFile = path.join(exportsDir, `${safeName}-v${data.version}-课件.html`);
           fs.writeFileSync(outFile, html, 'utf8');
           const buf = Buffer.from(html, 'utf8');

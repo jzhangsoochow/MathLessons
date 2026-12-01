@@ -151,6 +151,17 @@ print('OMML_COUNT=' + str(len(omaths)))`,
     });
     assert.equal(dlDocx.status, 200);
     assert.equal(dlDocx.body[0], 0x50);
+
+    const dlHtmlWarmDark = await invokeHandler(handler, {
+      url: `/api/topics/${encodeURIComponent(started.topicId)}/export/html?token=tok123&theme=dark&palette=warm&accent=amber`,
+    });
+    assert.equal(dlHtmlWarmDark.status, 200);
+    assert.ok(dlHtmlWarmDark.text.includes('background: #141413'));
+    assert.ok(dlHtmlWarmDark.text.includes('"palette":"warm"'));
+    assert.ok(dlHtmlWarmDark.text.includes('"accent":"amber"'));
+    assert.ok(!dlHtmlWarmDark.text.includes('data-act="qa"'));
+    assert.ok(!dlHtmlWarmDark.text.includes('data-act="replay"'));
+    assert.ok(!dlHtmlWarmDark.text.includes('data-act="anim"'));
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

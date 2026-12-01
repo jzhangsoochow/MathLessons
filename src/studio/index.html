@@ -1,9 +1,26 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-studio-theme="light" data-prism-palette="obsidian" data-prism-accent="auto" data-prism-corners="balanced" data-prism-ambient="0.7" data-prism-motion="standard">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>数学备课工坊</title>
+  <script>
+    (function () {
+      try {
+        var root = document.documentElement;
+        var saved = localStorage.getItem("math-lesson-studio-appearance");
+        var cfg = saved ? JSON.parse(saved) : null;
+        var mode = cfg && cfg.themeMode ? cfg.themeMode : (localStorage.getItem("math-lesson-studio-theme") || "system");
+        var sysDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+        root.dataset.studioTheme = mode === "dark" || mode === "light" ? mode : (sysDark ? "dark" : "light");
+        root.dataset.prismPalette = cfg && (cfg.palette === "warm" || cfg.palette === "obsidian") ? cfg.palette : "obsidian";
+        root.dataset.prismAccent = cfg && cfg.accent ? cfg.accent : "auto";
+        root.dataset.prismCorners = cfg && cfg.corners ? cfg.corners : "balanced";
+        root.dataset.prismAmbient = cfg && cfg.ambient != null ? String(cfg.ambient) : "0.7";
+        root.dataset.prismMotion = cfg && cfg.motion ? cfg.motion : "standard";
+      } catch (e) {}
+    })();
+  </script>
   <link rel="stylesheet" href="/player/player.css">
   <link rel="stylesheet" href="/studio.css">
   <script defer src="/player/player.js"></script>

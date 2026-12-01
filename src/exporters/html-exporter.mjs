@@ -53,12 +53,21 @@ function loadVendoredKatex() {
   return embedComplete ? { js, css } : null;
 }
 
-export function buildStandaloneSlideHtml(lesson, { theme = 'light', anim = true, annotations = {} } = {}) {
+export function buildStandaloneSlideHtml(
+  lesson,
+  { theme = 'light', palette = 'obsidian', accent = 'auto', anim = true, annotations = {} } = {}
+) {
   const playerCss = fs.readFileSync(PLAYER_CSS_PATH, 'utf8');
   const playerJs = fs.readFileSync(PLAYER_JS_PATH, 'utf8');
   const katex = loadVendoredKatex();
 
-  const payload = { lesson, theme, anim, annotations };
+  const resolvedTheme = theme === 'dark' ? 'dark' : 'light';
+  const resolvedPalette = palette === 'warm' ? 'warm' : 'obsidian';
+  const resolvedAccent = ['auto', 'cobalt', 'iris', 'amber', 'mono'].includes(accent) ? accent : 'auto';
+  const pageBg = resolvedTheme === 'dark'
+    ? (resolvedPalette === 'warm' ? '#141413' : '#0b0b0e')
+    : (resolvedPalette === 'warm' ? '#f6f4ee' : '#f4f7fb');
+  const payload = { lesson, theme: resolvedTheme, palette: resolvedPalette, accent: resolvedAccent, anim, annotations };
 
   return `<!DOCTYPE html>
 <html lang="zh-CN">
@@ -68,7 +77,12 @@ export function buildStandaloneSlideHtml(lesson, { theme = 'light', anim = true,
 <title>${escHtml(lesson.topic)} · 互动数学课件</title>
 ${katex ? `<style>${katex.css}</style>` : ''}
 <style>
-html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #eff4fd; }
+html, body {
+  margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+  background: ${pageBg};
+  font-family: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
 #app { width: 100%; height: 100%; }
 ${playerCss}
 </style>
@@ -82,6 +96,8 @@ ${katex ? `<script>${katex.js}</script>` : ''}
   var data = ${safeJsonForScript(payload)};
   new window.MathLessonPlayer('#app', data.lesson, {
     theme: data.theme,
+    palette: data.palette,
+    accent: data.accent,
     anim: data.anim,
     annotations: data.annotations,
     offline: true,
@@ -111,32 +127,33 @@ ${katex ? `<style>${katex.css}</style>` : ''}
 <style>
   * { box-sizing: border-box; }
   body {
-    margin: 0; padding: 24px; background: #f1f5f9; color: #0f172a;
-    font-family: "Microsoft YaHei", "PingFang SC", "SimSun", system-ui, sans-serif;
-    font-size: 15px; line-height: 1.7;
+    margin: 0; padding: 24px; background: #f4f7fb; color: #0f172a;
+    font-family: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
+    font-size: 15px; line-height: 1.72;
   }
   .toolbar {
     max-width: 920px; margin: 0 auto 16px; display: flex; justify-content: flex-end; gap: 10px;
   }
   .toolbar button {
-    padding: 8px 16px; border-radius: 8px; border: none; background: #4338ca; color: #fff;
-    font-size: 14px; font-weight: 700; cursor: pointer;
+    padding: 8px 18px; border-radius: 999px; border: 1px solid rgba(15,23,42,.14); background: #141418; color: #f2f2f5;
+    font-family: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 8px 20px -6px rgba(15,23,42,.28);
   }
   .page {
     max-width: 920px; margin: 0 auto; background: #fff; padding: 36px 44px;
-    border-radius: 12px; box-shadow: 0 6px 24px rgba(15,23,42,.08);
+    border: 1px solid rgba(15,23,42,.10); border-radius: 14px; box-shadow: 0 10px 30px -10px rgba(15,23,42,.12);
   }
-  h1 { margin: 0 0 8px; font-size: 26px; text-align: center; color: #1e1b4b; }
+  h1 { margin: 0 0 8px; font-size: 26px; text-align: center; color: #0f172a; }
   .meta {
     display: flex; flex-wrap: wrap; justify-content: center; gap: 14px;
-    color: #475569; font-size: 14px; padding-bottom: 14px; border-bottom: 2px solid #4338ca; margin-bottom: 20px;
+    color: #4b5b73; font-size: 14px; padding-bottom: 14px; border-bottom: 2px solid #2563eb; margin-bottom: 20px;
   }
   h2 {
-    margin: 22px 0 8px; font-size: 17px; color: #312e81;
-    border-left: 4px solid #4338ca; padding-left: 10px;
+    margin: 22px 0 8px; font-size: 17px; color: #0f172a;
+    border-left: 3.5px solid #2563eb; padding-left: 10px;
   }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
-  .chip { padding: 2px 10px; border-radius: 999px; background: #e0e7ff; color: #3730a3; font-size: 13px; font-weight: 700; }
+  .chip { padding: 2px 11px; border-radius: 999px; background: #e9eff8; color: #1d4ed8; font-size: 13px; font-weight: 700; }
   .timebar { display: flex; height: 22px; border-radius: 6px; overflow: hidden; margin: 8px 0 14px; font-size: 12px; color: #fff; font-weight: 700; }
   .timebar > div { display: flex; align-items: center; justify-content: center; white-space: nowrap; overflow: hidden; padding: 0 4px; }
   table { width: 100%; border-collapse: collapse; margin: 8px 0 14px; font-size: 14px; }

@@ -19,10 +19,13 @@ const processLabels = { added: "新增环节", removed: "删除环节", modified
 const slideLabels = { added: "新增课件", removed: "删除课件", moved: "课件调序", modified: "修改课件" }
 
 function SummaryPair({ before, after }) {
+  const hasBefore = before != null && String(before).trim() !== ""
+  const hasAfter = after != null && String(after).trim() !== ""
+  if (!hasBefore && !hasAfter) return null
   return (
     <div className="diff-pair">
-      {before != null && <div className="diff-before"><strong>修改前</strong><p>{before}</p></div>}
-      {after != null && <div className="diff-after"><strong>修改后</strong><p>{after}</p></div>}
+      {hasBefore && <div className="diff-before"><strong>修改前</strong><p>{before}</p></div>}
+      {hasAfter && <div className="diff-after"><strong>{hasBefore ? "修改后" : "新增内容"}</strong><p>{after}</p></div>}
     </div>
   )
 }
