@@ -76,7 +76,7 @@ export const DEFAULT_APPEARANCE = {
   corners: "balanced",
   ambient: "0.7",
   motion: "standard",
-  companion: false,
+  companion: true,
 }
 
 const VALID_THEME_MODES = new Set(["system", "dark", "light"])
@@ -95,7 +95,7 @@ function sanitize(raw) {
     corners: VALID_CORNERS.has(input.corners) ? input.corners : DEFAULT_APPEARANCE.corners,
     ambient: VALID_AMBIENT.has(String(input.ambient)) ? String(input.ambient) : DEFAULT_APPEARANCE.ambient,
     motion: VALID_MOTION.has(input.motion) ? input.motion : DEFAULT_APPEARANCE.motion,
-    companion: Boolean(input.companion),
+    companion: typeof input.companion === "boolean" ? input.companion : DEFAULT_APPEARANCE.companion,
   }
 }
 

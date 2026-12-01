@@ -177,7 +177,7 @@ export function AppearancePanel({ open, onOpenChange, appearance }) {
             <div className="companion-toggle-card">
               <div className="companion-toggle-copy">
                 <h3 id="ap-egg-title">Hello Kitty 像素宠物（轻彩蛋）</h3>
-                <p>在工作台放养一只可自由拖动的 Hello Kitty 像素伴侣，点击可查看备课寄语，双击回到右下角，关闭时不占用任何资源。</p>
+                <p>在工作台底部放养一只会自主漫步、眨眼打盹与切换表情的 Hello Kitty，按住拎起抛掷会受重力下坠弹跳，点击可互动，双击跳回右下角。</p>
               </div>
               <button
                 type="button"
