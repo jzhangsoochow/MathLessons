@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from "react"
 import { createRoot } from "react-dom/client"
 import {
   ArrowLeft, ArrowUpRight, BookOpen, ChevronDown, CircleAlert, CircleCheck, Clock3,
-  Download, FileText, History, LibraryBig, Moon, PanelLeft, Plus, Presentation,
+  Download, FileText, History, LibraryBig, Moon, PanelLeft, PanelLeftClose, PanelLeftOpen, Plus, Presentation,
   Printer, Search, SlidersHorizontal, Star, Sun,
 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
@@ -18,6 +18,7 @@ import { ActionDialog, ErrorNotice } from "./common"
 import { LessonDesign, stageId } from "./lesson-design"
 import { LessonHistory } from "./lesson-history"
 import { LessonSlides } from "./lesson-slides"
+import { ObsidianBackdrop } from "./obsidian-backdrop"
 import { PixelCompanion } from "./pixel-companion"
 import { mountPrismRim } from "./prism-rim"
 import { useStudio } from "./use-studio"
@@ -28,7 +29,22 @@ const views = [
   ["history", "历史与对比", History],
 ]
 
-function TopicLibrary({ studio, query, onQuery, onSelect, onImport, searchRef, presetLabel, onOpenAppearance }) {
+const SIDEBAR_DEFAULT_WIDTH = 256
+const SIDEBAR_MIN_WIDTH = 204
+const SIDEBAR_MAX_WIDTH = 420
+
+function clampSidebarWidth(value) {
+  const num = Number(value)
+  if (!Number.isFinite(num)) return SIDEBAR_DEFAULT_WIDTH
+  const viewportMax = typeof window !== "undefined"
+    ? Math.max(SIDEBAR_MIN_WIDTH, Math.floor(window.innerWidth * 0.42))
+    : SIDEBAR_MAX_WIDTH
+  return Math.round(Math.min(Math.min(SIDEBAR_MAX_WIDTH, viewportMax), Math.max(SIDEBAR_MIN_WIDTH, num)))
+}
+
+function TopicLibrary({
+  studio, query, onQuery, onSelect, onImport, searchRef, presetLabel, onOpenAppearance, onCollapseSidebar,
+}) {
   const queryId = useId()
   const keyword = query.trim().toLocaleLowerCase()
   const matches = (item) => !keyword || [item.topic, item.textbook, item.grade]
@@ -40,10 +56,24 @@ function TopicLibrary({ studio, query, onQuery, onSelect, onImport, searchRef, p
     <div className="library">
       <div className="brand">
         <div className="brand-mark"><BookOpen aria-hidden="true" size={18} /></div>
-        <div>
+        <div className="brand-copy">
           <div className="brand-name">数学备课工坊</div>
           <div className="brand-caption">Math Lesson Studio</div>
         </div>
+        {onCollapseSidebar && (
+          <Button
+            type="button"
+            className="sidebar-collapse-btn"
+            variant="ghost"
+            size="icon-sm"
+            aria-expanded={true}
+            aria-label="收起课题库侧边栏"
+            title="收起侧边栏"
+            onClick={onCollapseSidebar}
+          >
+            <PanelLeftClose aria-hidden="true" size={16} />
+          </Button>
+        )}
       </div>
 
       <label className="library-search" htmlFor={queryId}>
@@ -217,15 +247,6 @@ function ExportActions({ entry, appearance }) {
   )
 }
 
-function Connection({ state }) {
-  const label = { connecting: "连接中", online: "已连接", offline: "连接中断" }[state]
-  return (
-    <span className="connection" data-state={state} role="status" title={label}>
-      <i aria-hidden="true" /><span className="sr-only">{label}</span>
-    </span>
-  )
-}
-
 function LessonOverview({ lesson, onStage }) {
   const stages = lesson.design.process || []
   const total = stages.reduce((sum, stage) => sum + (Number(stage.minutes) || 0), 0)
@@ -292,10 +313,78 @@ function Studio() {
   const [view, setView] = useState("design")
   const [page, setPage] = useState(0)
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [sidebarOpen, setSidebarOpen] = useState(() => {
+    try { return localStorage.getItem("mls-sidebar-open") !== "0" } catch { return true }
+  })
+  const [sidebarWidth, setSidebarWidth] = useState(() => {
+    try {
+      const saved = localStorage.getItem("mls-sidebar-width")
+      return saved ? clampSidebarWidth(saved) : SIDEBAR_DEFAULT_WIDTH
+    } catch {
+      return SIDEBAR_DEFAULT_WIDTH
+    }
+  })
+  const [resizingSidebar, setResizingSidebar] = useState(false)
   const [appearanceOpen, setAppearanceOpen] = useState(false)
   const [action, setAction] = useState(null)
   const desktopSearchRef = useRef(null)
+  const sidebarWidthRef = useRef(sidebarWidth)
+  sidebarWidthRef.current = sidebarWidth
   const { entry } = studio
+
+  function toggleSidebar() {
+    setSidebarOpen((open) => {
+      const next = !open
+      try { localStorage.setItem("mls-sidebar-open", next ? "1" : "0") } catch {}
+      return next
+    })
+  }
+
+  function persistSidebarWidth(next) {
+    const clamped = clampSidebarWidth(next)
+    setSidebarWidth(clamped)
+    try { localStorage.setItem("mls-sidebar-width", String(clamped)) } catch {}
+  }
+
+  function startSidebarResize(event) {
+    if (event.button !== 0 || !sidebarOpen) return
+    event.preventDefault()
+    const startX = event.clientX
+    const startWidth = sidebarWidthRef.current
+    setResizingSidebar(true)
+    const previousCursor = document.body.style.cursor
+    document.body.style.cursor = "col-resize"
+
+    function onPointerMove(moveEvent) {
+      setSidebarWidth(clampSidebarWidth(startWidth + (moveEvent.clientX - startX)))
+    }
+
+    function finish() {
+      window.removeEventListener("pointermove", onPointerMove)
+      window.removeEventListener("pointerup", finish)
+      window.removeEventListener("pointercancel", finish)
+      document.body.style.cursor = previousCursor
+      setResizingSidebar(false)
+      try { localStorage.setItem("mls-sidebar-width", String(sidebarWidthRef.current)) } catch {}
+    }
+
+    window.addEventListener("pointermove", onPointerMove)
+    window.addEventListener("pointerup", finish)
+    window.addEventListener("pointercancel", finish)
+  }
+
+  function onSidebarResizerKeyDown(event) {
+    if (event.key === "ArrowLeft") {
+      event.preventDefault()
+      persistSidebarWidth(sidebarWidthRef.current - 16)
+    } else if (event.key === "ArrowRight") {
+      event.preventDefault()
+      persistSidebarWidth(sidebarWidthRef.current + 16)
+    } else if (event.key === "Home" || event.key === "Enter") {
+      event.preventDefault()
+      persistSidebarWidth(SIDEBAR_DEFAULT_WIDTH)
+    }
+  }
 
   useEffect(() => {
     const rich = window.MathLessonRich
@@ -378,16 +467,56 @@ function Studio() {
   }
 
   return (
-    <div className="studio-shell">
+    <div
+      className="studio-shell"
+      data-sidebar-collapsed={sidebarOpen ? undefined : "true"}
+      data-sidebar-resizing={resizingSidebar ? "true" : undefined}
+      style={{ "--sidebar-open-w": sidebarWidth + "px" }}
+    >
+      <ObsidianBackdrop
+        theme={appearance.theme}
+        palette={appearance.palette}
+        accent={appearance.accent}
+        ambient={appearance.ambient}
+        motion={appearance.motion}
+      />
       <a className="skip-navigation" href="#studio-content">跳到工作区</a>
-      <aside className="desktop-library" aria-label="课题库">
-        <TopicLibrary {...libraryProps} searchRef={desktopSearchRef} />
+      <aside className="desktop-library" aria-label="课题库" aria-hidden={!sidebarOpen || undefined}>
+        <TopicLibrary {...libraryProps} searchRef={desktopSearchRef} onCollapseSidebar={toggleSidebar} />
+        <div
+          className="sidebar-resizer"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="拖动调节侧边栏宽度（双击重置）"
+          aria-valuemin={SIDEBAR_MIN_WIDTH}
+          aria-valuemax={SIDEBAR_MAX_WIDTH}
+          aria-valuenow={sidebarWidth}
+          tabIndex={sidebarOpen ? 0 : -1}
+          title="拖动调节宽度 · 双击重置"
+          onPointerDown={startSidebarResize}
+          onDoubleClick={() => persistSidebarWidth(SIDEBAR_DEFAULT_WIDTH)}
+          onKeyDown={onSidebarResizerKeyDown}
+        />
       </aside>
       <main className="studio-workspace" id="studio-content" tabIndex={-1}>
         <Tabs value={view} onValueChange={switchView} id="lesson-tabs" className="workspace-tabs">
           <header className="workbench-bar" data-prism-rim="">
             <div className="workbench-inner" data-has-lesson={Boolean(entry)}>
               <div className="workbench-identity">
+                {!sidebarOpen && (
+                  <Button
+                    type="button"
+                    className="sidebar-toggle"
+                    variant="outline"
+                    size="icon"
+                    aria-expanded={false}
+                    aria-label="展开课题库侧边栏"
+                    title="展开侧边栏"
+                    onClick={toggleSidebar}
+                  >
+                    <PanelLeftOpen aria-hidden="true" size={15} />
+                  </Button>
+                )}
                 <Dialog open={drawerOpen} onOpenChange={setDrawerOpen}>
                   <DialogTrigger asChild>
                     <Button className="library-toggle" variant="outline" size="icon" aria-label="打开课题库">
@@ -427,7 +556,6 @@ function Studio() {
                   <SlidersHorizontal aria-hidden="true" size={14} />
                 </Button>
                 <ExportActions entry={entry} appearance={appearance} />
-                <Connection state={studio.connection} />
               </div>
             </div>
           </header>

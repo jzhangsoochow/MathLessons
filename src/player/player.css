@@ -1,8 +1,8 @@
 /* ==========================================================================
    Math Lesson Studio · Interactive Slide Player (1280×720 Logical Stage)
-   iOS 26 Liquid Glass × Obsidian Prism Optical System
-   - Authentic iOS Liquid Glass: blur(16–20px) saturate(180–190%), translucent tint,
-     dual-layer specular bevel (inset 0 1px 1px / inset 0 -1px 1px), luminous 1px rim
+   Obsidian Prism Authentic Optical Smoked / Crystal Glass System
+   - Sheer translucent tint, razor-sharp 1px mineral rim, 0-blur inset 0 1px 0 specular,
+     calm blur(10–16px) saturate(135–140%) backdrop refraction
    - Editorial Keynote Typography: Microsoft YaHei UI / Microsoft YaHei, clear hero/focus contrast
    - Per-Slide Manual Fine-Tuning Hooks: --mls-text-scale / --mls-math-scale / --mls-pad-scale / --mls-split
    - Motion: Exponential ease-out & damped spring, GPU-composited, clamped [300ms, 800ms]
@@ -18,11 +18,11 @@
   --mls-ease: cubic-bezier(0.19, 1, 0.22, 1);
   --mls-spring: cubic-bezier(0.28, 1.32, 0.54, 1);
 
-  /* iOS 26 Liquid Glass Optical Filter Parameters */
-  --mls-blur-chrome: blur(20px) saturate(180%);
-  --mls-blur-card: blur(16px) saturate(180%);
-  --mls-blur-btn: blur(16px) saturate(180%);
-  --mls-blur-overlay: blur(16px) saturate(180%);
+  /* Obsidian Prism Optical Glass Filter Parameters */
+  --mls-blur-chrome: blur(11px) saturate(180%) brightness(1.04);
+  --mls-blur-card: blur(8px) saturate(170%);
+  --mls-blur-btn: blur(5px) saturate(190%) brightness(1.06) contrast(1.03);
+  --mls-blur-overlay: blur(11px) saturate(175%);
 
   /* Spectral Prism Hairline */
   --mls-prism-1: #2563eb;
@@ -32,238 +32,392 @@
   --mls-prism-line: linear-gradient(
     90deg,
     transparent 0%,
-    color-mix(in srgb, var(--mls-prism-1) 46%, transparent) 22%,
-    color-mix(in srgb, var(--mls-prism-2) 52%, transparent) 50%,
-    color-mix(in srgb, var(--mls-prism-4) 38%, transparent) 78%,
+    color-mix(in srgb, var(--mls-prism-1) 44%, transparent) 22%,
+    color-mix(in srgb, var(--mls-prism-2) 48%, transparent) 50%,
+    color-mix(in srgb, var(--mls-prism-4) 36%, transparent) 78%,
     transparent 100%
   );
 
-  /* Daylight Crystal — iOS Light Mode Liquid Glass */
-  --mls-bg: #eaeff8;
-  --mls-stage-bg: #eef3fb;
+  /* Daylight Crystal — High-Clarity Liquid Crystal Glass on #DCE3EE cool mist */
+  --mls-bg: #d7e0ec;
+  --mls-stage-bg: #dce3ee;
   --mls-mesh:
-    radial-gradient(66% 60% at 8% -4%, rgba(59, 130, 246, 0.22) 0%, transparent 60%),
-    radial-gradient(56% 54% at 94% 2%, rgba(139, 92, 246, 0.18) 0%, transparent 56%),
-    radial-gradient(64% 58% at 84% 104%, rgba(14, 165, 233, 0.18) 0%, transparent 58%),
-    #eef3fb;
-  --mls-surface: rgba(255, 255, 255, 0.62);
-  --mls-glass-card: rgba(255, 255, 255, 0.48);
-  --mls-header-bg: rgba(255, 255, 255, 0.44);
-  --mls-surface-2: rgba(255, 255, 255, 0.46);
-  --mls-solid: rgba(255, 255, 255, 0.78);
-  --mls-float: rgba(255, 255, 255, 0.46);
-  --mls-btn-bg: rgba(255, 255, 255, 0.42);
-  --mls-btn-hover: rgba(255, 255, 255, 0.68);
-  --mls-btn-active: rgba(255, 255, 255, 0.24);
-  --mls-sheen: linear-gradient(166deg, rgba(255, 255, 255, 0.58) 0%, rgba(255, 255, 255, 0.12) 48%, rgba(232, 240, 252, 0.08) 100%);
-  --mls-border: rgba(255, 255, 255, 0.64);
-  --mls-border-strong: rgba(255, 255, 255, 0.76);
+    radial-gradient(66% 58% at 12% -2%, rgba(56, 189, 248, 0.19) 0%, transparent 62%),
+    radial-gradient(58% 54% at 92% 8%, rgba(124, 58, 237, 0.13) 0%, transparent 58%),
+    radial-gradient(62% 54% at 50% 54%, rgba(59, 130, 246, 0.10) 0%, transparent 64%),
+    radial-gradient(66% 58% at 82% 104%, rgba(37, 99, 235, 0.15) 0%, transparent 62%),
+    #dce3ee;
+  --mls-surface: rgba(255, 255, 255, 0.24);
+  --mls-glass-card: rgba(255, 255, 255, 0.20);
+  --mls-header-bg: rgba(252, 254, 255, 0.28);
+  --mls-surface-2: rgba(255, 255, 255, 0.22);
+  --mls-solid: rgba(255, 255, 255, 0.50);
+  --mls-float: rgba(252, 254, 255, 0.28);
+  --mls-btn-bg: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.74) 0%,
+    rgba(255, 255, 255, 0.24) 38%,
+    rgba(255, 255, 255, 0.05) 66%,
+    rgba(255, 255, 255, 0.38) 100%
+  );
+  --mls-btn-hover: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.88) 0%,
+    rgba(255, 255, 255, 0.38) 40%,
+    rgba(255, 255, 255, 0.12) 68%,
+    rgba(255, 255, 255, 0.52) 100%
+  );
+  --mls-btn-active: linear-gradient(
+    180deg,
+    rgba(15, 23, 42, 0.06) 0%,
+    rgba(255, 255, 255, 0.16) 58%,
+    rgba(255, 255, 255, 0.34) 100%
+  );
+  --mls-sheen: linear-gradient(
+    168deg,
+    rgba(255, 255, 255, 0.34) 0%,
+    rgba(255, 255, 255, 0.06) 36%,
+    transparent 68%,
+    rgba(255, 255, 255, 0.14) 100%
+  );
+  --mls-border: rgba(255, 255, 255, 0.62);
+  --mls-border-strong: rgba(255, 255, 255, 0.78);
   --mls-edge-hover: rgba(255, 255, 255, 0.94);
-  --mls-rim: rgba(255, 255, 255, 0.86);
-  --mls-bottom-shade: rgba(15, 23, 42, 0.06);
-  --mls-outer-ring: rgba(15, 23, 42, 0.09);
+  --mls-rim: rgba(255, 255, 255, 0.94);
+  --mls-seg-track-bg: rgba(15, 23, 42, 0.065);
+  --mls-seg-thumb-bg: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.88) 0%,
+    rgba(255, 255, 255, 0.42) 45%,
+    rgba(255, 255, 255, 0.22) 74%,
+    rgba(255, 255, 255, 0.56) 100%
+  );
+  --mls-active-btn-bg: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--mls-accent) 20%, rgba(255, 255, 255, 0.78)) 0%,
+    color-mix(in srgb, var(--mls-accent) 24%, rgba(255, 255, 255, 0.22)) 42%,
+    color-mix(in srgb, var(--mls-accent) 19%, rgba(255, 255, 255, 0.08)) 70%,
+    color-mix(in srgb, var(--mls-accent) 30%, rgba(255, 255, 255, 0.48)) 100%
+  );
+  --mls-active-btn-edge: color-mix(in srgb, var(--mls-accent) 36%, rgba(255, 255, 255, 0.82));
+  --mls-active-btn-ink: color-mix(in srgb, var(--mls-accent) 88%, #0f172a);
 
   --mls-text: #0f172a;
-  --mls-text-2: #334155;
-  --mls-muted: #52637c;
+  --mls-text-2: #26354d;
+  --mls-muted: #4b5d78;
   --mls-accent: #2563eb;
   --mls-on-accent: #ffffff;
-  --mls-accent-soft: rgba(37, 99, 235, 0.12);
-  --mls-accent-bd: rgba(37, 99, 235, 0.30);
+  --mls-accent-soft: rgba(37, 99, 235, 0.11);
+  --mls-accent-bd: rgba(37, 99, 235, 0.34);
   --mls-accent-bar: linear-gradient(180deg, #3b82f6, #2563eb);
   --mls-rose: #be123c;
   --mls-teal: #0f766e;
   --mls-amber: #b45309;
   --mls-ok: #059669;
-  --mls-ok-bg: rgba(5, 150, 105, 0.12);
-  --mls-ok-bd: rgba(5, 150, 105, 0.36);
+  --mls-ok-bg: rgba(5, 150, 105, 0.10);
+  --mls-ok-bd: rgba(5, 150, 105, 0.34);
   --mls-err: #dc2626;
-  --mls-err-bg: rgba(220, 38, 38, 0.10);
-  --mls-err-bd: rgba(220, 38, 38, 0.34);
+  --mls-err-bg: rgba(220, 38, 38, 0.09);
+  --mls-err-bd: rgba(220, 38, 38, 0.32);
   --mls-hl: rgba(250, 204, 21, 0.42);
   --mls-shadow:
-    inset 0 1px 1px var(--mls-rim),
-    inset 0 -1px 1px var(--mls-bottom-shade),
-    0 12px 36px -8px rgba(15, 23, 42, 0.10),
-    0 0 0 0.5px var(--mls-outer-ring);
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.94),
+    inset 0 -1.5px 2px rgba(255, 255, 255, 0.46),
+    inset 1px 0 0 rgba(255, 255, 255, 0.56),
+    inset -1px 0 0 rgba(255, 255, 255, 0.46),
+    0 0 0 1px rgba(15, 23, 42, 0.095),
+    0 2px 6px rgba(15, 23, 42, 0.055),
+    0 12px 30px -8px rgba(24, 52, 118, 0.13);
   --mls-float-shadow:
-    inset 0 1px 1px var(--mls-rim),
-    inset 0 -1px 1px var(--mls-bottom-shade),
-    0 16px 44px -8px rgba(15, 23, 42, 0.15),
-    0 0 0 0.5px var(--mls-outer-ring);
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.96),
+    inset 0 -1.5px 2px rgba(255, 255, 255, 0.54),
+    inset 1px 0 0 rgba(255, 255, 255, 0.64),
+    inset -1px 0 0 rgba(255, 255, 255, 0.52),
+    0 0 0 1px rgba(15, 23, 42, 0.115),
+    0 4px 12px rgba(15, 23, 42, 0.08),
+    0 20px 42px -12px rgba(15, 23, 42, 0.17);
   --mls-btn-shadow:
-    inset 0 1px 1px var(--mls-rim),
-    inset 0 -1px 1px var(--mls-bottom-shade),
-    0 6px 18px -6px rgba(15, 23, 42, 0.12),
-    0 0 0 0.5px var(--mls-outer-ring);
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.98),
+    inset 0 -1.5px 2px rgba(255, 255, 255, 0.56),
+    inset 1px 0 1.5px rgba(255, 255, 255, 0.72),
+    inset -1px 0 1.5px rgba(255, 255, 255, 0.58),
+    inset 0 -1px 3px rgba(15, 23, 42, 0.08),
+    0 0 0 1px rgba(15, 23, 42, 0.13),
+    0 4px 12px -3px rgba(15, 23, 42, 0.14),
+    0 1.5px 3px rgba(15, 23, 42, 0.08);
+  --mls-btn-hover-shadow:
+    inset 0 1.5px 1px #ffffff,
+    inset 0 -1.5px 2.5px rgba(255, 255, 255, 0.72),
+    inset 1px 0 1.5px rgba(255, 255, 255, 0.84),
+    inset -1px 0 1.5px rgba(255, 255, 255, 0.72),
+    inset 0 -1px 3px rgba(15, 23, 42, 0.07),
+    0 0 0 1px rgba(15, 23, 42, 0.20),
+    0 7px 18px -4px rgba(15, 23, 42, 0.18),
+    0 2px 5px rgba(15, 23, 42, 0.10);
   --mls-grid: #e3ebf5;
   --mls-grid-major: #cbd8ea;
   --mls-axis: #334155;
   --mls-canvas-bg: #ffffff;
   --mls-track: rgba(15, 23, 42, 0.14);
-  --mls-table-head: rgba(255, 255, 255, 0.72);
+  --mls-table-head: rgba(252, 253, 255, 0.82);
   --mls-table-stripe: rgba(15, 23, 42, 0.025);
-  --mls-tip-bg: rgba(15, 23, 42, 0.82);
+  --mls-tip-bg: rgba(15, 23, 42, 0.84);
   --mls-tip-text: #f8fafc;
   --mls-grain: 0.011;
   --mls-cover:
-    radial-gradient(74% 86% at 88% 100%, rgba(37, 99, 235, 0.20), transparent 64%),
-    radial-gradient(58% 64% at 6% 0%, rgba(124, 58, 237, 0.14), transparent 58%),
+    radial-gradient(72% 84% at 88% 100%, rgba(37, 99, 235, 0.16), transparent 64%),
+    radial-gradient(56% 62% at 6% 0%, rgba(56, 189, 248, 0.14), transparent 58%),
     var(--mls-glass-card);
 }
 
-/* Warm Alabaster — iOS Warm Light Liquid Glass */
+/* Warm Alabaster — Obsidian Prism Warm Daylight Optical Glass */
 .mls-player[data-theme="light"][data-palette="warm"] {
   --mls-prism-1: #c25934;
   --mls-prism-2: #d97706;
   --mls-prism-3: #b45309;
   --mls-prism-4: #9a3412;
 
-  --mls-bg: #ece6db;
-  --mls-stage-bg: #f4efe6;
+  --mls-bg: #e0d9cc;
+  --mls-stage-bg: #e6e0d4;
   --mls-mesh:
-    radial-gradient(66% 60% at 8% -4%, rgba(194, 89, 52, 0.20) 0%, transparent 60%),
-    radial-gradient(56% 54% at 94% 2%, rgba(217, 119, 6, 0.16) 0%, transparent 56%),
-    radial-gradient(64% 58% at 84% 104%, rgba(180, 83, 9, 0.14) 0%, transparent 58%),
-    #f4efe6;
-  --mls-surface: rgba(255, 253, 248, 0.64);
-  --mls-glass-card: rgba(255, 253, 248, 0.50);
-  --mls-header-bg: rgba(254, 251, 245, 0.48);
-  --mls-surface-2: rgba(255, 252, 246, 0.48);
-  --mls-solid: rgba(255, 253, 249, 0.82);
-  --mls-float: rgba(254, 251, 245, 0.50);
-  --mls-btn-bg: rgba(255, 253, 248, 0.46);
-  --mls-btn-hover: rgba(255, 253, 248, 0.72);
-  --mls-btn-active: rgba(255, 253, 248, 0.26);
-  --mls-border: rgba(255, 255, 255, 0.68);
-  --mls-border-strong: rgba(255, 255, 255, 0.80);
-  --mls-bottom-shade: rgba(42, 32, 20, 0.06);
-  --mls-outer-ring: rgba(42, 32, 20, 0.10);
+    radial-gradient(66% 58% at 10% -2%, rgba(217, 119, 87, 0.17) 0%, transparent 62%),
+    radial-gradient(58% 54% at 94% 6%, rgba(245, 158, 11, 0.14) 0%, transparent 58%),
+    radial-gradient(60% 52% at 50% 54%, rgba(217, 119, 87, 0.10) 0%, transparent 64%),
+    radial-gradient(66% 58% at 84% 104%, rgba(194, 89, 52, 0.14) 0%, transparent 62%),
+    #e6e0d4;
+  --mls-surface: rgba(255, 253, 248, 0.26);
+  --mls-glass-card: rgba(255, 253, 248, 0.22);
+  --mls-header-bg: rgba(254, 251, 245, 0.30);
+  --mls-surface-2: rgba(255, 252, 246, 0.24);
+  --mls-solid: rgba(255, 253, 249, 0.54);
+  --mls-float: rgba(254, 251, 245, 0.30);
+  --mls-btn-bg: linear-gradient(
+    180deg,
+    rgba(255, 254, 250, 0.76) 0%,
+    rgba(255, 252, 246, 0.26) 38%,
+    rgba(255, 252, 246, 0.06) 66%,
+    rgba(255, 253, 248, 0.40) 100%
+  );
+  --mls-btn-hover: linear-gradient(
+    180deg,
+    rgba(255, 254, 251, 0.90) 0%,
+    rgba(255, 253, 248, 0.40) 40%,
+    rgba(255, 253, 248, 0.14) 68%,
+    rgba(255, 253, 248, 0.54) 100%
+  );
+  --mls-btn-active: linear-gradient(
+    180deg,
+    rgba(42, 32, 20, 0.06) 0%,
+    rgba(255, 252, 246, 0.18) 58%,
+    rgba(255, 253, 248, 0.36) 100%
+  );
+  --mls-border: rgba(255, 253, 248, 0.64);
+  --mls-border-strong: rgba(255, 253, 248, 0.80);
+  --mls-edge-hover: rgba(255, 255, 255, 0.95);
+  --mls-rim: rgba(255, 255, 255, 0.94);
+  --mls-seg-track-bg: rgba(42, 32, 20, 0.068);
+  --mls-seg-thumb-bg: linear-gradient(
+    180deg,
+    rgba(255, 254, 251, 0.90) 0%,
+    rgba(255, 253, 249, 0.44) 45%,
+    rgba(255, 253, 249, 0.24) 74%,
+    rgba(255, 253, 249, 0.58) 100%
+  );
+  --mls-active-btn-edge: color-mix(in srgb, var(--mls-accent) 36%, rgba(255, 253, 248, 0.82));
 
   --mls-text: #1c1814;
   --mls-text-2: #3b342c;
   --mls-muted: #5d5347;
   --mls-accent: #c25934;
   --mls-on-accent: #ffffff;
-  --mls-accent-soft: rgba(194, 89, 52, 0.12);
+  --mls-accent-soft: rgba(194, 89, 52, 0.11);
   --mls-accent-bd: rgba(194, 89, 52, 0.32);
   --mls-accent-bar: linear-gradient(180deg, #df7853, #c25934);
   --mls-rose: #b42343;
   --mls-teal: #157363;
   --mls-amber: #a85506;
   --mls-ok: #15803d;
-  --mls-ok-bg: rgba(21, 128, 61, 0.11);
+  --mls-ok-bg: rgba(21, 128, 61, 0.10);
   --mls-ok-bd: rgba(21, 128, 61, 0.34);
   --mls-err: #dc2626;
-  --mls-err-bg: rgba(220, 38, 38, 0.10);
+  --mls-err-bg: rgba(220, 38, 38, 0.09);
   --mls-err-bd: rgba(220, 38, 38, 0.32);
   --mls-hl: rgba(245, 189, 75, 0.44);
+  --mls-shadow:
+    inset 0 1px 0 var(--mls-rim),
+    0 1px 2px rgba(42, 32, 20, 0.055),
+    0 10px 28px -8px rgba(68, 52, 32, 0.095);
+  --mls-float-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    0 2px 6px rgba(42, 32, 20, 0.07),
+    0 16px 38px -12px rgba(68, 52, 32, 0.15);
+  --mls-btn-shadow:
+    inset 0 1px 0 var(--mls-rim),
+    0 1px 2px rgba(42, 32, 20, 0.05);
+  --mls-btn-hover-shadow:
+    inset 0 1px 0 #ffffff,
+    0 2px 8px -3px rgba(42, 32, 20, 0.13);
   --mls-grid: #ece5d8;
   --mls-grid-major: #d9cfbd;
   --mls-axis: #3f3830;
   --mls-canvas-bg: #fdfbf7;
   --mls-track: rgba(42, 32, 20, 0.16);
-  --mls-table-head: rgba(254, 251, 245, 0.76);
+  --mls-table-head: rgba(254, 251, 245, 0.84);
   --mls-table-stripe: rgba(42, 32, 20, 0.025);
   --mls-tip-bg: rgba(28, 24, 20, 0.86);
   --mls-tip-text: #faf7f2;
   --mls-cover:
-    radial-gradient(74% 86% at 88% 100%, rgba(194, 89, 52, 0.20), transparent 64%),
-    radial-gradient(58% 64% at 6% 0%, rgba(217, 119, 6, 0.14), transparent 58%),
+    radial-gradient(72% 84% at 88% 100%, rgba(194, 89, 52, 0.17), transparent 64%),
+    radial-gradient(56% 62% at 6% 0%, rgba(217, 119, 6, 0.13), transparent 58%),
     var(--mls-glass-card);
 }
 
-/* Obsidian Dark — iOS 26 Dark Mode Liquid Glass */
+/* Obsidian Dark — High-Clarity Liquid Smoked Obsidian Glass (Graphite Mono Default) */
 .mls-player[data-theme="dark"] {
-  --mls-blur-chrome: blur(20px) saturate(190%);
-  --mls-blur-card: blur(18px) saturate(190%);
-  --mls-blur-btn: blur(16px) saturate(190%);
-  --mls-blur-overlay: blur(18px) saturate(190%);
+  --mls-blur-chrome: blur(12px) saturate(175%) brightness(1.06);
+  --mls-blur-card: blur(8px) saturate(165%);
+  --mls-blur-btn: blur(6px) saturate(180%) brightness(1.10);
+  --mls-blur-overlay: blur(12px) saturate(175%);
 
-  --mls-prism-1: #669df6;
-  --mls-prism-2: #a58af8;
-  --mls-prism-3: #ea4335;
-  --mls-prism-4: #f2b84b;
+  --mls-prism-1: #e2e8f0;
+  --mls-prism-2: #94a3b8;
+  --mls-prism-3: #cbd5e1;
+  --mls-prism-4: #f8fafc;
   --mls-prism-line: linear-gradient(
     90deg,
     transparent 0%,
-    color-mix(in srgb, var(--mls-prism-1) 56%, transparent) 22%,
-    color-mix(in srgb, var(--mls-prism-2) 60%, transparent) 50%,
-    color-mix(in srgb, var(--mls-prism-4) 48%, transparent) 78%,
+    color-mix(in srgb, var(--mls-prism-1) 42%, transparent) 22%,
+    color-mix(in srgb, var(--mls-prism-2) 44%, transparent) 50%,
+    color-mix(in srgb, var(--mls-prism-4) 36%, transparent) 78%,
     transparent 100%
   );
 
-  --mls-bg: #08090c;
-  --mls-stage-bg: #0b0b0e;
+  --mls-bg: #08090d;
+  --mls-stage-bg: #0a0c12;
   --mls-mesh:
-    radial-gradient(66% 56% at 10% -6%, rgba(66, 133, 244, 0.24) 0%, transparent 58%),
-    radial-gradient(56% 52% at 92% 0%, rgba(155, 114, 203, 0.22) 0%, transparent 54%),
-    radial-gradient(62% 58% at 84% 106%, rgba(56, 189, 248, 0.16) 0%, transparent 56%),
-    #0b0b0e;
-  --mls-surface: rgba(30, 31, 38, 0.52);
-  --mls-glass-card: rgba(30, 31, 38, 0.44);
-  --mls-header-bg: rgba(24, 25, 32, 0.48);
-  --mls-surface-2: rgba(255, 255, 255, 0.065);
-  --mls-solid: rgba(26, 27, 34, 0.68);
-  --mls-float: rgba(28, 29, 36, 0.50);
-  --mls-btn-bg: rgba(255, 255, 255, 0.11);
-  --mls-btn-hover: rgba(255, 255, 255, 0.19);
-  --mls-btn-active: rgba(255, 255, 255, 0.065);
-  --mls-sheen: linear-gradient(166deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.025) 42%, rgba(0, 0, 0, 0.18) 100%);
-  --mls-border: rgba(255, 255, 255, 0.16);
-  --mls-border-strong: rgba(255, 255, 255, 0.24);
-  --mls-edge-hover: rgba(255, 255, 255, 0.42);
-  --mls-rim: rgba(255, 255, 255, 0.30);
-  --mls-bottom-shade: rgba(0, 0, 0, 0.28);
-  --mls-outer-ring: rgba(0, 0, 0, 0.36);
+    radial-gradient(66% 58% at 14% -2%, rgba(148, 163, 184, 0.22) 0%, transparent 62%),
+    radial-gradient(58% 54% at 90% 6%, rgba(100, 116, 139, 0.18) 0%, transparent 58%),
+    radial-gradient(60% 52% at 50% 54%, rgba(203, 213, 225, 0.10) 0%, transparent 64%),
+    radial-gradient(66% 60% at 80% 104%, rgba(148, 163, 184, 0.18) 0%, transparent 60%),
+    #0a0c12;
+  --mls-surface: rgba(16, 20, 30, 0.20);
+  --mls-glass-card: rgba(16, 20, 30, 0.16);
+  --mls-header-bg: rgba(14, 18, 28, 0.22);
+  --mls-surface-2: rgba(255, 255, 255, 0.036);
+  --mls-solid: rgba(16, 20, 30, 0.42);
+  --mls-float: rgba(14, 18, 28, 0.22);
+  --mls-btn-bg: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.145) 0%,
+    rgba(255, 255, 255, 0.042) 38%,
+    rgba(255, 255, 255, 0.012) 70%,
+    rgba(195, 224, 255, 0.085) 100%
+  );
+  --mls-btn-hover: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.22) 0%,
+    rgba(255, 255, 255, 0.082) 40%,
+    rgba(255, 255, 255, 0.028) 70%,
+    rgba(205, 230, 255, 0.13) 100%
+  );
+  --mls-btn-active: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.18) 0%,
+    rgba(255, 255, 255, 0.035) 56%,
+    rgba(195, 224, 255, 0.07) 100%
+  );
+  --mls-sheen: linear-gradient(
+    168deg,
+    rgba(255, 255, 255, 0.075) 0%,
+    rgba(165, 204, 255, 0.022) 34%,
+    transparent 68%,
+    rgba(180, 214, 255, 0.045) 100%
+  );
+  --mls-border: rgba(220, 234, 255, 0.155);
+  --mls-border-strong: rgba(220, 234, 255, 0.21);
+  --mls-edge-hover: rgba(228, 240, 255, 0.34);
+  --mls-rim: rgba(255, 255, 255, 0.22);
+  --mls-seg-track-bg: rgba(7, 9, 14, 0.30);
+  --mls-seg-thumb-bg: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.18) 0%,
+    rgba(255, 255, 255, 0.065) 45%,
+    rgba(255, 255, 255, 0.03) 74%,
+    rgba(195, 224, 255, 0.11) 100%
+  );
+  --mls-active-btn-bg: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--mls-accent) 30%, rgba(255, 255, 255, 0.16)) 0%,
+    color-mix(in srgb, var(--mls-accent) 24%, rgba(255, 255, 255, 0.04)) 42%,
+    color-mix(in srgb, var(--mls-accent) 16%, rgba(12, 16, 26, 0.12)) 72%,
+    color-mix(in srgb, var(--mls-accent) 30%, rgba(190, 224, 255, 0.12)) 100%
+  );
+  --mls-active-btn-edge: color-mix(in srgb, var(--mls-accent) 58%, rgba(220, 234, 255, 0.28));
+  --mls-active-btn-ink: #f6f8fd;
 
-  --mls-text: #f4f5f9;
-  --mls-text-2: #d6d8e4;
-  --mls-muted: #a6a9b8;
-  --mls-accent: #669df6;
-  --mls-on-accent: #ffffff;
-  --mls-accent-soft: rgba(102, 157, 246, 0.18);
-  --mls-accent-bd: rgba(102, 157, 246, 0.42);
-  --mls-accent-bar: linear-gradient(180deg, #60c8ff, #4285f4);
+  --mls-text: #f3f4f8;
+  --mls-text-2: #d4daea;
+  --mls-muted: #9aa0b2;
+  --mls-accent: #d4d7e0;
+  --mls-on-accent: #0e0f14;
+  --mls-accent-soft: rgba(212, 215, 224, 0.16);
+  --mls-accent-bd: rgba(212, 215, 224, 0.34);
+  --mls-accent-bar: linear-gradient(180deg, #f1f5f9, #94a3b8);
   --mls-rose: #fb7185;
   --mls-teal: #5eead4;
   --mls-amber: #f2b84b;
   --mls-ok: #6ee7b7;
-  --mls-ok-bg: rgba(80, 163, 123, 0.20);
-  --mls-ok-bd: rgba(110, 231, 183, 0.42);
+  --mls-ok-bg: rgba(80, 163, 123, 0.18);
+  --mls-ok-bd: rgba(110, 231, 183, 0.36);
   --mls-err: #fca5a5;
-  --mls-err-bg: rgba(229, 83, 75, 0.20);
-  --mls-err-bd: rgba(252, 165, 165, 0.42);
+  --mls-err-bg: rgba(229, 83, 75, 0.18);
+  --mls-err-bd: rgba(252, 165, 165, 0.36);
   --mls-hl: rgba(242, 184, 75, 0.28);
   --mls-shadow:
-    inset 0 1px 1px var(--mls-rim),
-    inset 0 -1px 1px var(--mls-bottom-shade),
-    0 12px 38px -8px rgba(0, 0, 0, 0.46);
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 -1px 1.5px rgba(180, 214, 255, 0.09),
+    inset 1px 0 0 rgba(255, 255, 255, 0.07),
+    inset -1px 0 0 rgba(255, 255, 255, 0.06),
+    0 2px 4px rgba(0, 0, 0, 0.32),
+    0 14px 36px -10px rgba(0, 0, 0, 0.50);
   --mls-float-shadow:
-    inset 0 1px 1px var(--mls-rim),
-    inset 0 -1px 1px var(--mls-bottom-shade),
-    0 18px 46px -8px rgba(0, 0, 0, 0.62);
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -1px 2px rgba(180, 214, 255, 0.11),
+    inset 1px 0 0 rgba(255, 255, 255, 0.085),
+    inset -1px 0 0 rgba(255, 255, 255, 0.075),
+    0 4px 10px rgba(0, 0, 0, 0.38),
+    0 20px 46px -14px rgba(0, 0, 0, 0.58);
   --mls-btn-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, 0.34),
-    inset 0 -1px 1px rgba(0, 0, 0, 0.22),
-    0 6px 20px -6px rgba(0, 0, 0, 0.38);
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 -1px 1.5px rgba(180, 218, 255, 0.13),
+    inset 1px 0 0 rgba(255, 255, 255, 0.09),
+    inset -1px 0 0 rgba(255, 255, 255, 0.08),
+    0 4px 14px -4px rgba(0, 0, 0, 0.50),
+    0 1px 2px rgba(0, 0, 0, 0.32);
+  --mls-btn-hover-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    inset 0 -1px 2px rgba(190, 224, 255, 0.20),
+    inset 1px 0 0 rgba(255, 255, 255, 0.14),
+    inset -1px 0 0 rgba(255, 255, 255, 0.12),
+    0 6px 18px -4px rgba(0, 0, 0, 0.58),
+    0 2px 4px rgba(0, 0, 0, 0.36);
   --mls-grid: #1e212c;
   --mls-grid-major: #2d3242;
   --mls-axis: #cfd8eb;
-  --mls-canvas-bg: #0e0e11;
-  --mls-track: rgba(255, 255, 255, 0.16);
-  --mls-table-head: rgba(34, 36, 46, 0.72);
+  --mls-canvas-bg: #0e0e12;
+  --mls-track: rgba(255, 255, 255, 0.15);
+  --mls-table-head: rgba(24, 27, 36, 0.78);
   --mls-table-stripe: rgba(255, 255, 255, 0.025);
-  --mls-tip-bg: rgba(24, 25, 32, 0.72);
+  --mls-tip-bg: rgba(16, 18, 25, 0.80);
   --mls-tip-text: #f4f5f9;
   --mls-grain: 0.020;
   --mls-cover:
-    radial-gradient(76% 86% at 88% 100%, rgba(66, 133, 244, 0.24), transparent 64%),
-    radial-gradient(58% 64% at 6% 0%, rgba(155, 114, 203, 0.18), transparent 58%),
+    radial-gradient(74% 84% at 88% 100%, rgba(148, 163, 184, 0.16), transparent 64%),
+    radial-gradient(58% 64% at 8% 0%, rgba(203, 213, 225, 0.12), transparent 58%),
     var(--mls-glass-card);
 }
 
-/* Warm Charcoal — iOS Warm Dark Liquid Glass */
+/* Warm Charcoal — Obsidian Prism Warm Dark Smoked Glass */
 .mls-player[data-theme="dark"][data-palette="warm"] {
   --mls-prism-1: #d97757;
   --mls-prism-2: #f2b84b;
@@ -273,45 +427,78 @@
   --mls-bg: #10100f;
   --mls-stage-bg: #141413;
   --mls-mesh:
-    radial-gradient(66% 56% at 10% -6%, rgba(217, 119, 87, 0.22) 0%, transparent 58%),
-    radial-gradient(56% 52% at 92% 0%, rgba(242, 184, 75, 0.16) 0%, transparent 54%),
-    radial-gradient(62% 58% at 84% 106%, rgba(217, 119, 87, 0.14) 0%, transparent 56%),
+    radial-gradient(66% 58% at 12% -2%, rgba(217, 119, 87, 0.38) 0%, transparent 62%),
+    radial-gradient(58% 54% at 92% 6%, rgba(242, 184, 75, 0.26) 0%, transparent 58%),
+    radial-gradient(60% 52% at 50% 54%, rgba(194, 96, 62, 0.22) 0%, transparent 64%),
+    radial-gradient(66% 58% at 82% 104%, rgba(212, 126, 78, 0.32) 0%, transparent 60%),
     #141413;
-  --mls-surface: rgba(38, 35, 31, 0.54);
-  --mls-glass-card: rgba(38, 35, 31, 0.46);
-  --mls-header-bg: rgba(32, 30, 26, 0.50);
-  --mls-surface-2: rgba(255, 248, 236, 0.068);
-  --mls-solid: rgba(34, 32, 28, 0.72);
-  --mls-float: rgba(34, 32, 28, 0.54);
-  --mls-btn-bg: rgba(255, 248, 236, 0.11);
-  --mls-btn-hover: rgba(255, 248, 236, 0.19);
-  --mls-btn-active: rgba(255, 248, 236, 0.065);
-  --mls-sheen: linear-gradient(166deg, rgba(255, 248, 236, 0.105) 0%, rgba(217, 119, 87, 0.03) 42%, rgba(0, 0, 0, 0.18) 100%);
-  --mls-border: rgba(255, 248, 236, 0.16);
-  --mls-border-strong: rgba(255, 248, 236, 0.24);
-  --mls-edge-hover: rgba(255, 248, 236, 0.40);
-  --mls-rim: rgba(255, 248, 236, 0.28);
+  --mls-surface: rgba(26, 24, 20, 0.22);
+  --mls-glass-card: rgba(26, 24, 20, 0.18);
+  --mls-header-bg: rgba(24, 22, 19, 0.24);
+  --mls-surface-2: rgba(245, 240, 230, 0.036);
+  --mls-solid: rgba(26, 24, 20, 0.44);
+  --mls-float: rgba(24, 22, 19, 0.24);
+  --mls-btn-bg: linear-gradient(
+    180deg,
+    rgba(255, 248, 236, 0.145) 0%,
+    rgba(255, 248, 236, 0.042) 38%,
+    rgba(255, 248, 236, 0.012) 70%,
+    rgba(255, 226, 198, 0.082) 100%
+  );
+  --mls-btn-hover: linear-gradient(
+    180deg,
+    rgba(255, 248, 236, 0.22) 0%,
+    rgba(255, 248, 236, 0.082) 40%,
+    rgba(255, 248, 236, 0.028) 70%,
+    rgba(255, 230, 204, 0.125) 100%
+  );
+  --mls-btn-active: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.18) 0%,
+    rgba(255, 248, 236, 0.035) 56%,
+    rgba(255, 226, 198, 0.07) 100%
+  );
+  --mls-sheen: linear-gradient(
+    168deg,
+    rgba(255, 248, 236, 0.075) 0%,
+    rgba(217, 119, 87, 0.022) 34%,
+    transparent 68%,
+    rgba(255, 224, 192, 0.042) 100%
+  );
+  --mls-border: rgba(245, 238, 224, 0.15);
+  --mls-border-strong: rgba(245, 238, 224, 0.205);
+  --mls-edge-hover: rgba(252, 244, 232, 0.33);
+  --mls-rim: rgba(255, 248, 236, 0.21);
+  --mls-seg-track-bg: rgba(12, 11, 10, 0.32);
+  --mls-seg-thumb-bg: linear-gradient(
+    180deg,
+    rgba(255, 248, 236, 0.18) 0%,
+    rgba(255, 248, 236, 0.065) 45%,
+    rgba(255, 248, 236, 0.03) 74%,
+    rgba(255, 224, 192, 0.105) 100%
+  );
+  --mls-active-btn-edge: color-mix(in srgb, var(--mls-accent) 58%, rgba(245, 238, 224, 0.28));
 
   --mls-text: #f3f0ea;
-  --mls-text-2: #dcd6ca;
-  --mls-muted: #b5afa2;
+  --mls-text-2: #d8d2c6;
+  --mls-muted: #b0aa9e;
   --mls-accent: #d97757;
   --mls-on-accent: #ffffff;
-  --mls-accent-soft: rgba(217, 119, 87, 0.20);
-  --mls-accent-bd: rgba(217, 119, 87, 0.42);
+  --mls-accent-soft: rgba(217, 119, 87, 0.16);
+  --mls-accent-bd: rgba(217, 119, 87, 0.36);
   --mls-accent-bar: linear-gradient(180deg, #f09d7c, #d97757);
   --mls-grid: #272521;
   --mls-grid-major: #37332d;
   --mls-axis: #d8d1c4;
   --mls-canvas-bg: #141413;
-  --mls-track: rgba(255, 248, 236, 0.18);
-  --mls-table-head: rgba(42, 39, 34, 0.74);
+  --mls-track: rgba(255, 248, 236, 0.16);
+  --mls-table-head: rgba(34, 31, 27, 0.80);
   --mls-table-stripe: rgba(255, 248, 236, 0.025);
-  --mls-tip-bg: rgba(30, 28, 24, 0.76);
+  --mls-tip-bg: rgba(25, 23, 20, 0.82);
   --mls-tip-text: #f3f0ea;
   --mls-cover:
-    radial-gradient(76% 86% at 88% 100%, rgba(217, 119, 87, 0.24), transparent 64%),
-    radial-gradient(58% 64% at 6% 0%, rgba(242, 184, 75, 0.15), transparent 58%),
+    radial-gradient(74% 84% at 88% 100%, rgba(217, 119, 87, 0.20), transparent 64%),
+    radial-gradient(56% 62% at 8% 0%, rgba(242, 184, 75, 0.14), transparent 58%),
     var(--mls-glass-card);
 }
 
@@ -460,7 +647,7 @@
   background-color: var(--mls-header-bg);
   background-image: var(--mls-sheen);
   border-bottom: 1px solid var(--mls-border);
-  box-shadow: inset 0 1px 1px var(--mls-rim);
+  box-shadow: inset 0 1px 0 var(--mls-rim);
   gap: 14px;
   z-index: 4;
 }
@@ -491,7 +678,7 @@
   line-height: 1.3;
   letter-spacing: 0.01em;
   white-space: nowrap;
-  box-shadow: inset 0 1px 1px var(--mls-rim);
+  box-shadow: inset 0 1px 0 var(--mls-rim);
 }
 
 .mls-slide-title {
@@ -518,7 +705,7 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  box-shadow: inset 0 1px 1px var(--mls-rim);
+  box-shadow: inset 0 1px 0 var(--mls-rim);
 }
 
 .mls-slide-body {
@@ -619,7 +806,7 @@
   text-align: center;
   font-size: calc(23px * var(--mls-math-scale));
   color: var(--mls-text);
-  box-shadow: inset 0 1px 1px var(--mls-rim), inset 0 -1px 1px var(--mls-bottom-shade);
+  box-shadow: inset 0 1px 0 var(--mls-rim);
   overflow-x: auto;
 }
 
@@ -773,9 +960,9 @@
   background: var(--mls-btn-bg);
   border: 1px solid var(--mls-border-strong);
   font-size: 14px;
-  font-weight: 600;
-  color: var(--mls-text);
-  box-shadow: inset 0 1px 1px var(--mls-rim), inset 0 -1px 1px var(--mls-bottom-shade);
+  font-weight: 560;
+  color: var(--mls-text-2);
+  box-shadow: var(--mls-btn-shadow);
 }
 
 .mls-title-right {
@@ -818,7 +1005,7 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  box-shadow: inset 0 1px 1px var(--mls-rim), 0 4px 12px -4px color-mix(in srgb, var(--mls-accent) 44%, transparent);
+  box-shadow: inset 0 1px 0 var(--mls-rim), 0 4px 12px -4px color-mix(in srgb, var(--mls-accent) 44%, transparent);
 }
 
 /* ==========================================================================
@@ -931,16 +1118,16 @@
   flex-wrap: wrap;
 }
 
-/* iOS 26 Liquid Glass Pill Button */
+/* Obsidian Prism Sheer Optical Glass Pill Button */
 .mls-gbtn {
   padding: 5px 12px;
   border-radius: 999px;
   border: 1px solid var(--mls-border-strong);
   background: var(--mls-btn-bg);
-  color: var(--mls-text);
+  color: var(--mls-text-2);
   font-family: var(--mls-font-sans);
   font-size: 13.5px;
-  font-weight: 600;
+  font-weight: 560;
   line-height: 1.3;
   cursor: pointer;
   display: inline-flex;
@@ -948,30 +1135,26 @@
   gap: 5px;
   box-shadow: var(--mls-btn-shadow);
   transition:
-    background-color 180ms var(--mls-ease),
-    border-color 180ms var(--mls-ease),
-    color 160ms ease,
+    background-color 160ms var(--mls-ease),
+    border-color 160ms var(--mls-ease),
+    color 150ms ease,
     box-shadow 180ms var(--mls-ease),
-    transform 140ms var(--mls-spring);
+    transform 130ms var(--mls-spring);
 }
 .mls-gbtn:hover {
   background: var(--mls-btn-hover);
   border-color: var(--mls-edge-hover);
-  color: var(--mls-accent);
+  color: var(--mls-text);
+  box-shadow: var(--mls-btn-hover-shadow);
 }
 .mls-gbtn:active { background: var(--mls-btn-active); }
 .mls-gbtn.active {
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--mls-accent) 86%, white 14%),
-    color-mix(in srgb, var(--mls-accent) 92%, black 8%)
-  );
-  color: var(--mls-on-accent);
-  border-color: rgba(255, 255, 255, 0.36);
+  background: var(--mls-active-btn-bg);
+  color: var(--mls-active-btn-ink);
+  border-color: var(--mls-active-btn-edge);
   box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, 0.56),
-    inset 0 -1px 1px rgba(0, 0, 0, 0.18),
-    0 6px 18px -5px color-mix(in srgb, var(--mls-accent) 56%, transparent);
+    inset 0 1px 0 var(--mls-rim),
+    0 2px 10px -4px color-mix(in srgb, var(--mls-accent) 36%, rgba(0, 0, 0, 0.36));
 }
 
 .mls-graph-legend {
@@ -1171,7 +1354,7 @@
   border-radius: 12px;
   background: var(--mls-surface-2);
   border: 1px solid var(--mls-border);
-  box-shadow: inset 0 1px 1px var(--mls-rim);
+  box-shadow: inset 0 1px 0 var(--mls-rim);
   padding: 6px 11px;
 }
 /* Quiet label + bold focal numeric readout */
@@ -1301,7 +1484,7 @@
     transparent 70%
   );
   border-color: var(--mls-accent-bd);
-  box-shadow: inset 0 1px 1px var(--mls-rim), 0 6px 22px -8px color-mix(in srgb, var(--mls-accent) 36%, transparent);
+  box-shadow: inset 0 1px 0 var(--mls-rim), 0 6px 22px -8px color-mix(in srgb, var(--mls-accent) 36%, transparent);
 }
 .mls-step-item.current::before {
   content: "";
@@ -1335,7 +1518,7 @@
   font-family: var(--mls-font-mono);
   font-size: 12.5px;
   font-weight: 700;
-  box-shadow: inset 0 1px 1px var(--mls-rim);
+  box-shadow: inset 0 1px 0 var(--mls-rim);
 }
 .mls-step-body {
   font-size: calc(18.5px * var(--mls-text-scale));
@@ -1534,7 +1717,7 @@
   font-weight: 700;
   letter-spacing: 0.02em;
   border-bottom: 1.5px solid var(--mls-accent-bd);
-  box-shadow: inset 0 1px 1px var(--mls-rim);
+  box-shadow: inset 0 1px 0 var(--mls-rim);
 }
 
 .mls-table td {
@@ -1608,22 +1791,17 @@
   z-index: 2;
   width: 172px;
   padding: 18px 16px;
-  border: 1px solid rgba(255, 255, 255, 0.36);
+  border: 1px solid var(--mls-active-btn-edge);
   border-radius: 16px;
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--mls-accent) 86%, white 14%),
-    color-mix(in srgb, var(--mls-accent) 92%, black 8%)
-  );
-  color: var(--mls-on-accent);
+  background: var(--mls-active-btn-bg);
+  color: var(--mls-active-btn-ink);
   font-size: calc(21px * var(--mls-text-scale));
   line-height: 1.35;
   font-weight: 700;
   text-align: center;
   box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, 0.56),
-    inset 0 -1px 1px rgba(0, 0, 0, 0.18),
-    0 12px 28px -8px color-mix(in srgb, var(--mls-accent) 56%, transparent);
+    inset 0 1px 0 var(--mls-rim),
+    0 10px 26px -8px color-mix(in srgb, var(--mls-accent) 36%, rgba(0, 0, 0, 0.42));
   flex-shrink: 0;
 }
 
@@ -1645,7 +1823,7 @@
   border: 1px solid var(--mls-border-strong);
   border-radius: 14px;
   padding: calc(11px * var(--mls-pad-scale)) calc(15px * var(--mls-pad-scale));
-  box-shadow: inset 0 1px 1px var(--mls-rim), inset 0 -1px 1px var(--mls-bottom-shade);
+  box-shadow: inset 0 1px 0 var(--mls-rim);
 }
 .mls-mm-btitle {
   font-size: calc(16px * var(--mls-text-scale));
@@ -1683,7 +1861,7 @@
   gap: 5px;
   font-size: calc(16px * var(--mls-text-scale));
   line-height: 1.5;
-  box-shadow: inset 0 1px 1px var(--mls-rim);
+  box-shadow: inset 0 1px 0 var(--mls-rim);
 }
 .mls-hw-lvl {
   font-size: 13.5px;
@@ -1755,10 +1933,10 @@
   align-items: stretch;
   gap: 0;
   padding: 3px;
-  border: 1px solid var(--mls-border-strong);
+  border: 1px solid var(--mls-border);
   border-radius: 999px;
-  background: var(--mls-surface-2);
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.14);
+  background: var(--mls-seg-track-bg);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.18);
 }
 .mls-segmented::before {
   content: "";
@@ -1768,7 +1946,7 @@
   width: calc((100% - 6px) / var(--mls-segment-count));
   border-radius: inherit;
   border: 1px solid var(--mls-border-strong);
-  background: var(--mls-btn-bg);
+  background: var(--mls-seg-thumb-bg);
   box-shadow: var(--mls-btn-shadow);
   transform: translateX(calc(100% * var(--mls-segment-index)));
   transition: transform 340ms var(--mls-spring);
@@ -1855,39 +2033,36 @@
   border-radius: 999px;
   border: 1px solid var(--mls-border-strong);
   background: var(--mls-btn-bg);
-  color: var(--mls-text);
+  color: var(--mls-text-2);
   font-family: var(--mls-font-sans);
   line-height: 1.3;
   font-size: 12.5px;
-  font-weight: 600;
+  font-weight: 560;
   cursor: pointer;
   white-space: nowrap;
   box-shadow: var(--mls-btn-shadow);
   transition:
-    background-color 180ms var(--mls-ease),
-    border-color 180ms var(--mls-ease),
-    color 160ms ease,
+    background-color 160ms var(--mls-ease),
+    border-color 160ms var(--mls-ease),
+    color 150ms ease,
     box-shadow 180ms var(--mls-ease),
     transform 130ms var(--mls-spring);
 }
 .mls-pbtn:hover:not(:disabled) {
   background: var(--mls-btn-hover);
   border-color: var(--mls-edge-hover);
-  color: var(--mls-accent);
+  color: var(--mls-text);
+  box-shadow: var(--mls-btn-hover-shadow);
+  transform: translateY(-0.5px);
 }
 .mls-pbtn:active:not(:disabled) { background: var(--mls-btn-active); }
 .mls-pbtn.active {
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--mls-accent) 86%, white 14%),
-    color-mix(in srgb, var(--mls-accent) 92%, black 8%)
-  );
-  border-color: rgba(255, 255, 255, 0.36);
-  color: var(--mls-on-accent);
+  background: var(--mls-active-btn-bg);
+  border-color: var(--mls-active-btn-edge);
+  color: var(--mls-active-btn-ink);
   box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, 0.56),
-    inset 0 -1px 1px rgba(0, 0, 0, 0.18),
-    0 6px 18px -5px color-mix(in srgb, var(--mls-accent) 56%, transparent);
+    inset 0 1px 0 var(--mls-rim),
+    0 2px 10px -4px color-mix(in srgb, var(--mls-accent) 36%, rgba(0, 0, 0, 0.36));
 }
 .mls-pbtn:disabled { opacity: 0.42; cursor: default; }
 
@@ -1936,6 +2111,11 @@
 
 @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
   .mls-slide:not(.mls-slide-exit) .mls-slide-header,
+  .mls-slide:not(.mls-slide-exit) .mls-card,
+  .mls-slide:not(.mls-slide-exit) .mls-obj-card,
+  .mls-slide:not(.mls-slide-exit) .mls-qcard,
+  .mls-slide:not(.mls-slide-exit) .mls-table-box,
+  .mls-slide:not(.mls-slide-exit) .mls-title-hero,
   .mls-slide:not(.mls-slide-exit) .mls-glass-focus {
     -webkit-backdrop-filter: var(--mls-blur-card);
     backdrop-filter: var(--mls-blur-card);
@@ -1950,7 +2130,9 @@
   }
   .mls-gbtn,
   .mls-pbtn,
-  .mls-reveal-btn {
+  .mls-reveal-btn,
+  .mls-chip,
+  .mls-segmented::before {
     -webkit-backdrop-filter: var(--mls-blur-btn);
     backdrop-filter: var(--mls-blur-btn);
   }

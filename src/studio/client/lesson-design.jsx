@@ -228,7 +228,7 @@ export function LessonDesign({ studio, onSlide, onAction }) {
   return (
     <div className="design-layout">
       <div className="plan-column">
-        <div className="plan-toolbar">
+        <div className="plan-toolbar" data-prism-rim="mirror">
           <PlanStatus entry={entry} draftStatus={draftStatus} onRetry={studio.retryDraft} />
           {!entry.historical && (
             <div className="toolbar-actions">
@@ -266,7 +266,7 @@ export function LessonDesign({ studio, onSlide, onAction }) {
           : <PlanPreview lesson={entry.lesson} onSlide={onSlide} />}
       </div>
       {!editing && (
-        <Card className="outline-card">
+        <Card className="outline-card" data-prism-rim="mirror">
           <nav aria-label="教案目录">
             <h2>教案目录</h2>
             <ul>

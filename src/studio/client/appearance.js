@@ -11,7 +11,7 @@ export const THEME_PRESETS = [
     caption: "冷中性深邃黑曜石",
     theme: "dark",
     palette: "obsidian",
-    preview: { sidebar: "#09090B", bg: "#0E0E11", card: "#16161C", accent: "#669DF6", text: "#F2F2F5" },
+    preview: { sidebar: "#09090B", bg: "#0E0E11", card: "#16161C", accent: "#D4D7E0", text: "#F2F2F5" },
   },
   {
     id: "warm-charcoal",

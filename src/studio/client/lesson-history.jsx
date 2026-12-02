@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { Clock3, Ellipsis, History, Play, RotateCcw, Star } from "lucide-react"
+import { Clock3, Ellipsis, Play, RotateCcw, Star } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -176,8 +176,44 @@ export function LessonHistory({ studio, onAction, onPreview }) {
 
   return (
     <div className="history-layout">
-      <Card className="version-panel">
-        <div className="history-heading"><History aria-hidden="true" /><h2>版本时间线</h2></div>
+      <Tabs className="history-detail" defaultValue="compare">
+        <div className="history-toolbar" data-prism-rim="mirror">
+          <TabsList className="history-tabs" aria-label="历史详情">
+            <TabsTrigger value="compare">版本对比</TabsTrigger>
+            <TabsTrigger value="changes">修改记录</TabsTrigger>
+          </TabsList>
+          <span className="history-summary-meta">
+            共 {history.versions?.length || 0} 个版本 · {history.changes?.length || 0} 条记录
+          </span>
+        </div>
+        <TabsContent value="compare" className="history-pane" data-prism-rim="mirror">
+          {available.length < 2 ? <p className="panel-note">保存两个版本后即可查看差异。</p> : (
+            <>
+              <div className="compare-fields">
+                {[["from", "比较起点"], ["to", "比较终点"]].map(([key, label]) => (
+                  <label className="field" key={key}><span>{label}</span>
+                    <select value={versions[key]} onChange={(event) => setVersions({ ...versions, [key]: event.target.value })}>
+                      {available.map((version) => <option key={version.no} value={version.no}>第 {version.no} 版</option>)}
+                    </select>
+                  </label>
+                ))}
+              </div>
+              {diffError ? <ErrorNotice onRetry={reload}>{diffError}</ErrorNotice>
+                : diff ? <DiffResult diff={diff} versions={versions} onRestore={confirmRestore} />
+                  : <p className="panel-note" role="status">正在计算版本差异…</p>}
+            </>
+          )}
+        </TabsContent>
+        <TabsContent value="changes" className="history-pane" data-prism-rim="mirror">
+          <ChangeLog changes={history.changes || []} />
+        </TabsContent>
+      </Tabs>
+
+      <Card className="version-panel" data-prism-rim="mirror">
+        <div className="history-heading">
+          <h2>版本时间线</h2>
+          <span>{history.versions?.length || 0} 版</span>
+        </div>
         <ol className="version-list">
           {(history.versions || []).map((version) => (
             <li className="version-row" data-current={version.no === history.currentVersion ? "" : undefined} key={version.no}>
@@ -185,9 +221,10 @@ export function LessonHistory({ studio, onAction, onPreview }) {
                 <strong>第 {version.no} 版</strong>
                 {version.no === history.currentVersion && <Badge variant="secondary">当前</Badge>}
               </div>
-              <p>{version.summary || version.note || sourceLabels[version.source] || version.source}</p>
-              {version.note && version.note !== version.summary && version.summary && <p>{version.note}</p>}
-              <small><Clock3 size={13} aria-hidden="true" />{formatDate(version.createdAt)} · {version.actor || sourceLabels[version.source]}</small>
+              <small className="version-time">
+                <Clock3 size={11} aria-hidden="true" />
+                <span>{formatDate(version.createdAt)}</span>
+              </small>
               {version.pruned ? <span className="panel-note">已归档摘要</span> : (
                 <div className="version-actions">
                   <Button variant="ghost" size="icon-sm" aria-pressed={Boolean(version.pinned)}
@@ -215,32 +252,6 @@ export function LessonHistory({ studio, onAction, onPreview }) {
           ))}
         </ol>
       </Card>
-
-      <Tabs className="history-detail" defaultValue="compare">
-        <TabsList className="history-tabs" aria-label="历史详情">
-          <TabsTrigger value="compare">版本对比</TabsTrigger>
-          <TabsTrigger value="changes">修改记录</TabsTrigger>
-        </TabsList>
-        <TabsContent value="compare" className="history-pane">
-          {available.length < 2 ? <p className="panel-note">保存两个版本后即可查看差异。</p> : (
-            <>
-              <div className="compare-fields">
-                {[["from", "比较起点"], ["to", "比较终点"]].map(([key, label]) => (
-                  <label className="field" key={key}><span>{label}</span>
-                    <select value={versions[key]} onChange={(event) => setVersions({ ...versions, [key]: event.target.value })}>
-                      {available.map((version) => <option key={version.no} value={version.no}>第 {version.no} 版</option>)}
-                    </select>
-                  </label>
-                ))}
-              </div>
-              {diffError ? <ErrorNotice onRetry={reload}>{diffError}</ErrorNotice>
-                : diff ? <DiffResult diff={diff} versions={versions} onRestore={confirmRestore} />
-                  : <p className="panel-note" role="status">正在计算版本差异…</p>}
-            </>
-          )}
-        </TabsContent>
-        <TabsContent value="changes" className="history-pane"><ChangeLog changes={history.changes || []} /></TabsContent>
-      </Tabs>
     </div>
   )
 }

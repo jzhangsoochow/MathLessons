@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { BadgeCheck, Maximize, Save, SlidersHorizontal, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Card } from "@/components/ui/card"
 import { tryCompileExpr } from "../../core/expr.mjs"
 import { RichText } from "./common"
 import { SlideTuner } from "./slide-tuner"
@@ -22,7 +23,7 @@ function getPreviewPalette(theme, palette, accent) {
     mono: isDark ? "#D4D7E0" : "#334155",
     auto: palette === "warm"
       ? (isDark ? "#D97757" : "#C25934")
-      : (isDark ? "#669DF6" : "#2563EB"),
+      : (isDark ? "#D4D7E0" : "#2563EB"),
   }
   const primary = primaryMap[accent] || primaryMap.auto
   const axis = isDark
@@ -195,32 +196,7 @@ export function LessonSlides({ studio, entry, page, onPage, saveAnnotations, app
 
   return (
     <div className="slides-layout" data-tuning={tuning ? "true" : undefined}>
-      <aside className="slide-index" aria-label="课件页列表">
-        <div className="slide-index-heading"><h2>课件目录</h2><span>{slides.length} 页</span></div>
-        <ol>
-          {slides.map((slide, index) => {
-            const title = slide.title || slide.id
-            const type = typeLabels[slide.type] || slide.type
-            return (
-              <li key={slide.id}>
-                <Button
-                  variant="ghost"
-                  className="slide-link"
-                  aria-current={page === index ? "page" : undefined}
-                  aria-label={`第 ${index + 1} 页，${title}，${type}`}
-                  title={title}
-                  onClick={() => onPage(index)}
-                >
-                  <SlideThumbnail slide={slide} index={index} theme={theme} palette={palette} accent={accent} />
-                  <span className="slide-link-copy"><RichText>{title}</RichText><small>{type}</small></span>
-                </Button>
-              </li>
-            )
-          })}
-        </ol>
-      </aside>
-
-      <section className="projection" aria-label="课件预览">
+      <section className="projection" data-prism-rim="mirror" aria-label="课件预览">
         <div className="projection-toolbar">
           <div className="projection-toolbar-left">
             <span className="projection-position">第 {page + 1} / {slides.length} 页</span>
@@ -278,7 +254,7 @@ export function LessonSlides({ studio, entry, page, onPage, saveAnnotations, app
         <div className="player-mount" ref={mount} />
       </section>
 
-      {tuning && !historical && (
+      {tuning && !historical ? (
         <SlideTuner
           slide={activeSlide}
           page={page}
@@ -287,6 +263,33 @@ export function LessonSlides({ studio, entry, page, onPage, saveAnnotations, app
           onPatch={patchActiveSlide}
           onMove={moveActiveSlide}
         />
+      ) : (
+        <Card className="slide-index" data-prism-rim="mirror">
+          <nav aria-label="课件页列表">
+            <div className="slide-index-heading"><h2>课件目录</h2><span>{slides.length} 页</span></div>
+            <ol>
+              {slides.map((slide, index) => {
+                const title = slide.title || slide.id
+                const type = typeLabels[slide.type] || slide.type
+                return (
+                  <li key={slide.id}>
+                    <Button
+                      variant="ghost"
+                      className="slide-link"
+                      aria-current={page === index ? "page" : undefined}
+                      aria-label={`第 ${index + 1} 页，${title}，${type}`}
+                      title={title}
+                      onClick={() => onPage(index)}
+                    >
+                      <SlideThumbnail slide={slide} index={index} theme={theme} palette={palette} accent={accent} />
+                      <span className="slide-link-copy"><RichText>{title}</RichText><small>{type}</small></span>
+                    </Button>
+                  </li>
+                )
+              })}
+            </ol>
+          </nav>
+        </Card>
       )}
     </div>
   )
