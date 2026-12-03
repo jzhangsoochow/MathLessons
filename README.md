@@ -12,6 +12,8 @@
 
 ## 项目演示
 
+以下截图和下载课件均使用「黑曜石深色」主题。
+
 [下载《函数的单调性》互动课件演示](./assets/demo/monotonicity-demo.zip?raw=true)。解压后用浏览器打开 `monotonicity-demo.html`，即可离线翻页、调整图像参数和批注。
 
 ### 教学设计
