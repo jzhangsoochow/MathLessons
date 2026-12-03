@@ -122,7 +122,7 @@ node scripts/vendor-katex.mjs
 
 ## 开发 Studio 界面
 
-工作台使用 shadcn/ui。前端源文件位于 `src/studio/client/`。用 Node.js 22 或更新版本运行下面两条命令。
+工作台使用 Glisse 液态玻璃组件。前端源文件位于 `src/studio/client/`。用 Node.js 22 或更新版本运行下面两条命令。
 
 ```powershell
 npm ci

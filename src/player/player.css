@@ -545,6 +545,16 @@
 }
 
 .mls-player {
+  --mls-dock-glass: color-mix(in srgb, var(--mls-stage-bg) 56%, transparent);
+  --mls-panel-rim: linear-gradient(147deg, color-mix(in srgb, var(--mls-rim) 28%, transparent), transparent 56%);
+  --mls-panel-glass: color-mix(in srgb, var(--mls-solid) 56%, var(--mls-glass-card));
+  --mls-dock-rim: linear-gradient(
+    150deg,
+    color-mix(in srgb, var(--mls-rim) 44%, transparent),
+    transparent 45%,
+    color-mix(in srgb, var(--mls-rim) 22%, transparent)
+  );
+  --mls-dock-shadow: inset 0 1px 0 var(--mls-rim), 0 6px 20px -9px rgb(0 0 0 / 0.38);
   position: relative;
   width: 100%;
   height: 100%;
@@ -577,7 +587,7 @@
   height: 720px;
   transform-origin: center center;
   border: 1px solid var(--mls-border-strong);
-  border-radius: 18px;
+  border-radius: 22px;
   overflow: hidden;
   background: var(--mls-stage-bg);
   color: var(--mls-text);
@@ -1894,10 +1904,10 @@
   gap: 7px;
   padding: 7px 12px;
   border-radius: 999px;
-  background-color: var(--mls-float);
-  background-image: var(--mls-sheen);
+  background-color: var(--mls-dock-glass);
+  background-image: var(--mls-dock-rim);
   border: 1px solid var(--mls-border-strong);
-  box-shadow: var(--mls-float-shadow);
+  box-shadow: var(--mls-dock-shadow);
 }
 .mls-ink-bar.open {
   display: flex;
@@ -1977,20 +1987,11 @@
   padding: 6px 10px;
   border: 1px solid var(--mls-border-strong);
   border-radius: 999px;
-  background-color: var(--mls-float);
-  background-image: var(--mls-sheen);
+  background-color: var(--mls-dock-glass);
+  background-image: var(--mls-dock-rim);
   color: var(--mls-text);
-  box-shadow: var(--mls-float-shadow);
+  box-shadow: var(--mls-dock-shadow);
   transition: opacity 360ms var(--mls-ease), transform 360ms var(--mls-ease);
-}
-
-.mls-bar::before {
-  content: "";
-  position: absolute;
-  inset: -1px 24px auto 24px;
-  height: 1px;
-  background: var(--mls-prism-line);
-  pointer-events: none;
 }
 
 .mls-player.is-fullscreen .mls-bar.autohide {
@@ -2125,8 +2126,8 @@
   }
   .mls-bar,
   .mls-ink-bar {
-    -webkit-backdrop-filter: var(--mls-blur-chrome);
-    backdrop-filter: var(--mls-blur-chrome);
+    -webkit-backdrop-filter: var(--mls-dock-filter, blur(18px) saturate(150%));
+    backdrop-filter: var(--mls-dock-filter, blur(18px) saturate(150%));
   }
   .mls-gbtn,
   .mls-pbtn,
@@ -2149,6 +2150,8 @@
     --mls-glass-card: var(--mls-stage-bg);
     --mls-header-bg: var(--mls-stage-bg);
     --mls-float: var(--mls-stage-bg);
+    --mls-dock-glass: var(--mls-stage-bg);
+    --mls-dock-filter: none;
     --mls-blur-chrome: none;
     --mls-blur-card: none;
     --mls-blur-btn: none;
@@ -2165,6 +2168,11 @@
   .mls-bar-group { gap: 4px; }
   .mls-pbtn { min-height: 28px; padding-inline: 8px; font-size: 12px; }
   .mls-player.is-fullscreen .mls-bar.autohide { inset-inline: 8px; }
+}
+
+.mls-slide :is(.mls-card, .mls-obj-card, .mls-qcard, .mls-table-box) {
+  background-color: var(--mls-panel-glass);
+  background-image: var(--mls-panel-rim);
 }
 
 /* ==========================================================================

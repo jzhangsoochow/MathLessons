@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react"
 import { BadgeCheck, Maximize, Save, SlidersHorizontal, Trash2 } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Card } from "@/components/ui/card"
+import { Button, Glass } from "glisse"
 import { tryCompileExpr } from "../../core/expr.mjs"
 import { RichText } from "./common"
+import { GlassList } from "./glass-list"
 import { SlideTuner } from "./slide-tuner"
 
 const typeLabels = {
@@ -196,7 +196,7 @@ export function LessonSlides({ studio, entry, page, onPage, saveAnnotations, app
 
   return (
     <div className="slides-layout" data-tuning={tuning ? "true" : undefined}>
-      <section className="projection" data-prism-rim="mirror" aria-label="课件预览">
+      <Glass className="projection" variant="regular" role="region" aria-label="课件预览">
         <div className="projection-toolbar">
           <div className="projection-toolbar-left">
             <span className="projection-position">第 {page + 1} / {slides.length} 页</span>
@@ -207,7 +207,7 @@ export function LessonSlides({ studio, entry, page, onPage, saveAnnotations, app
             {!historical && entry.isDraft && (
               <Button
                 size="sm"
-                variant="ghost"
+                icon={<Trash2 aria-hidden="true" />}
                 disabled={studio.busy}
                 onClick={() => onAction({
                   title: "放弃草稿",
@@ -217,23 +217,26 @@ export function LessonSlides({ studio, entry, page, onPage, saveAnnotations, app
                   run: studio.discardDraft,
                 })}
               >
-                <Trash2 aria-hidden="true" />放弃草稿
+                放弃草稿
               </Button>
             )}
             {!historical && (
               <Button
                 size="sm"
-                variant={tuning ? "default" : "outline"}
+                className="glass-workspace-action"
+                icon={<SlidersHorizontal aria-hidden="true" />}
                 aria-pressed={tuning}
                 disabled={studio.busy}
                 onClick={() => setTuning((open) => !open)}
               >
-                <SlidersHorizontal aria-hidden="true" />{tuning ? "完成微调" : "微调课件"}
+                {tuning ? "完成微调" : "微调课件"}
               </Button>
             )}
             {!historical && (tuning || entry.isDraft) && (
               <Button
                 size="sm"
+                variant="filled"
+                icon={<Save aria-hidden="true" />}
                 disabled={studio.busy}
                 onClick={() => onAction({
                   title: "保存为新版本",
@@ -243,16 +246,16 @@ export function LessonSlides({ studio, entry, page, onPage, saveAnnotations, app
                   run: studio.commitDraft,
                 })}
               >
-                <Save aria-hidden="true" />保存版本
+                保存版本
               </Button>
             )}
-            <Button size="sm" variant="outline" onClick={() => player.current?.toggleFullscreen()}>
-              <Maximize aria-hidden="true" />全屏放映
+            <Button size="sm" className="glass-workspace-action" icon={<Maximize aria-hidden="true" />} onClick={() => player.current?.toggleFullscreen()}>
+              全屏放映
             </Button>
           </div>
         </div>
         <div className="player-mount" ref={mount} />
-      </section>
+      </Glass>
 
       {tuning && !historical ? (
         <SlideTuner
@@ -264,32 +267,32 @@ export function LessonSlides({ studio, entry, page, onPage, saveAnnotations, app
           onMove={moveActiveSlide}
         />
       ) : (
-        <Card className="slide-index" data-prism-rim="mirror">
-          <nav aria-label="课件页列表">
-            <div className="slide-index-heading"><h2>课件目录</h2><span>{slides.length} 页</span></div>
-            <ol>
-              {slides.map((slide, index) => {
-                const title = slide.title || slide.id
-                const type = typeLabels[slide.type] || slide.type
-                return (
-                  <li key={slide.id}>
-                    <Button
-                      variant="ghost"
-                      className="slide-link"
-                      aria-current={page === index ? "page" : undefined}
-                      aria-label={`第 ${index + 1} 页，${title}，${type}`}
-                      title={title}
-                      onClick={() => onPage(index)}
-                    >
-                      <SlideThumbnail slide={slide} index={index} theme={theme} palette={palette} accent={accent} />
-                      <span className="slide-link-copy"><RichText>{title}</RichText><small>{type}</small></span>
-                    </Button>
-                  </li>
-                )
-              })}
-            </ol>
-          </nav>
-        </Card>
+        <nav className="slide-index directory-card" aria-label="课件页列表">
+          <Glass className="directory-surface" variant="regular" aria-hidden="true" />
+          <div className="slide-index-heading"><h2>课件目录</h2><span>{slides.length} 页</span></div>
+          <GlassList as="ol" active={page} reveal>
+            {slides.map((slide, index) => {
+              const title = slide.title || slide.id
+              const type = typeLabels[slide.type] || slide.type
+              return (
+                <li key={slide.id}>
+                  <button
+                    type="button"
+                    className="slide-link"
+                    aria-current={page === index ? "page" : undefined}
+                    data-glass-option={page === index ? "selected" : ""}
+                    aria-label={`第 ${index + 1} 页，${title}，${type}`}
+                    title={title}
+                    onClick={() => onPage(index)}
+                  >
+                    <SlideThumbnail slide={slide} index={index} theme={theme} palette={palette} accent={accent} />
+                    <span className="slide-link-copy"><RichText>{title}</RichText><small>{type}</small></span>
+                  </button>
+                </li>
+              )
+            })}
+          </GlassList>
+        </nav>
       )}
     </div>
   )

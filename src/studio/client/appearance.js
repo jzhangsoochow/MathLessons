@@ -133,6 +133,7 @@ export function resolvePreset(theme, palette) {
 export function applyAppearanceToRoot({ theme, palette, accent, corners, ambient, motion }) {
   const root = document.documentElement
   root.dataset.studioTheme = theme
+  root.dataset.theme = theme
   root.dataset.prismPalette = palette
   root.dataset.prismAccent = accent
   root.dataset.prismCorners = corners

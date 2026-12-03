@@ -3,15 +3,16 @@ import { createRoot } from "react-dom/client"
 import {
   ArrowLeft, ArrowUpRight, BookOpen, ChevronDown, CircleAlert, CircleCheck, Clock3,
   Download, FileText, History, LibraryBig, Moon, PanelLeft, PanelLeftClose, PanelLeftOpen, Plus, Presentation,
-  Printer, Search, SlidersHorizontal, Star, Sun,
+  Printer, SlidersHorizontal, Star, Sun,
 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { Input } from "@/components/ui/input"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import {
+  Button, Glass, Menu, Modal, SearchField, Sidebar, SidebarContent,
+  SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarHeader, SidebarInset,
+  SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, Toolbar,
+} from "glisse"
 import { exportUrl } from "./api"
+import { allowsGlassMotion, GlassList, GlassSegments, GlassTrack, playGlassFeedback } from "./glass-list"
 import { useAppearance } from "./appearance"
 import { AppearancePanel } from "./appearance-panel"
 import { ActionDialog, ErrorNotice } from "./common"
@@ -20,13 +21,17 @@ import { LessonHistory } from "./lesson-history"
 import { LessonSlides } from "./lesson-slides"
 import { ObsidianBackdrop } from "./obsidian-backdrop"
 import { PixelCompanion } from "./pixel-companion"
-import { mountPrismRim } from "./prism-rim"
 import { useStudio } from "./use-studio"
 
 const views = [
-  ["design", "教学设计", FileText],
-  ["slides", "互动课件", Presentation],
-  ["history", "历史与对比", History],
+  { value: "design", label: <><FileText aria-hidden="true" />教学设计</> },
+  { value: "slides", label: <><Presentation aria-hidden="true" />互动课件</> },
+  { value: "history", label: <><History aria-hidden="true" />历史与对比</> },
+]
+
+const themes = [
+  { value: "light", label: <span title="明亮主题"><Sun aria-hidden="true" /><span className="sr-only">切换到明亮主题</span></span> },
+  { value: "dark", label: <span title="深色主题"><Moon aria-hidden="true" /><span className="sr-only">切换到深色主题</span></span> },
 ]
 
 const SIDEBAR_DEFAULT_WIDTH = 256
@@ -51,165 +56,125 @@ function TopicLibrary({
     .some((value) => String(value || "").toLocaleLowerCase().includes(keyword))
   const topics = studio.library.topics.filter(matches)
   const builtins = studio.library.builtins.filter(matches)
+  const activeTopic = studio.entry?.topicId
 
   return (
     <div className="library">
-      <div className="brand">
-        <div className="brand-mark"><BookOpen aria-hidden="true" size={18} /></div>
-        <div className="brand-copy">
-          <div className="brand-name">数学备课工坊</div>
-          <div className="brand-caption">Math Lesson Studio</div>
-        </div>
-        {onCollapseSidebar && (
-          <Button
-            type="button"
-            className="sidebar-collapse-btn"
-            variant="ghost"
-            size="icon-sm"
-            aria-expanded={true}
-            aria-label="收起课题库侧边栏"
-            title="收起侧边栏"
-            onClick={onCollapseSidebar}
-          >
-            <PanelLeftClose aria-hidden="true" size={16} />
-          </Button>
-        )}
-      </div>
-
-      <label className="library-search" htmlFor={queryId}>
-        <Search aria-hidden="true" size={14} />
-        <Input
-          ref={searchRef}
-          id={queryId}
-          type="search"
-          value={query}
-          onChange={(event) => onQuery(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") {
-              onQuery("")
-              event.currentTarget.blur()
-            }
-          }}
-          aria-label="搜索课题"
-          placeholder="搜索课题"
-          autoComplete="off"
-        />
-        {!query && <kbd className="prism-kbd search-kbd" aria-hidden="true">/</kbd>}
-      </label>
-
-      <div className="library-list">
-        <section aria-label="我的课题">
-          <h2>我的课题</h2>
-          {!topics.length && (
-            <p className="library-empty">{!studio.ready ? "正在读取…" : keyword ? "没有匹配的课题。" : "从下方打开课例，或在 Codex 中备一节新课。"}</p>
+      <SidebarHeader className="library-header">
+        <div className="brand">
+          <div className="brand-mark"><BookOpen aria-hidden="true" size={18} /></div>
+          <div className="brand-copy">
+            <div className="brand-name">数学备课工坊</div>
+            <div className="brand-caption">Math Lesson Studio</div>
+          </div>
+          {onCollapseSidebar && (
+            <Button
+              type="button"
+              className="sidebar-collapse-btn"
+              size="sm"
+              icon={<PanelLeftClose aria-hidden="true" />}
+              aria-expanded={true}
+              aria-label="收起课题库侧边栏"
+              title="收起侧边栏"
+              onClick={onCollapseSidebar}
+            />
           )}
-          <ul>
-            {topics.map((topic) => (
-              <li key={topic.id}>
-                <Button
-                  variant="ghost"
-                  className="topic-link"
-                  disabled={studio.busy}
-                  aria-current={studio.entry?.topicId === topic.id ? "page" : undefined}
-                  onClick={() => onSelect(topic.id)}
-                >
-                  <span className="topic-link-copy">
-                    <strong>{topic.topic}</strong>
-                    <span className="topic-link-meta">
-                      <Badge variant="secondary" title={[topic.textbook, topic.grade].filter(Boolean).join(" · ")}>
-                        {topic.textbook || topic.grade}
-                      </Badge>
-                      <small>{topic.slideCount || 0} 页{topic.hasDraft ? " · 草稿" : ""}</small>
+        </div>
+        <div className="library-search">
+          <SearchField
+            ref={searchRef}
+            id={queryId}
+            size="lg"
+            value={query}
+            onValueChange={onQuery}
+            onKeyDown={(event) => {
+              if (event.key === "Escape" && query) {
+                event.preventDefault()
+                onQuery("")
+                event.currentTarget.blur()
+              }
+            }}
+            trailing={!query && <kbd className="prism-kbd" aria-hidden="true">/</kbd>}
+            aria-label="搜索课题"
+            placeholder="搜索课题"
+            autoComplete="off"
+          />
+        </div>
+      </SidebarHeader>
+
+      <SidebarContent className="library-list">
+        <SidebarGroup aria-label="我的课题">
+          <SidebarGroupContent>
+            <h2>我的课题</h2>
+            {!topics.length && (
+              <p className="library-empty">{!studio.ready ? "正在读取…" : keyword ? "没有匹配的课题。" : "从下方打开课例，或在 Codex 中备一节新课。"}</p>
+            )}
+            <GlassList as={SidebarMenu} active={activeTopic} className="topic-track">
+              {topics.map((topic) => (
+                <SidebarMenuItem key={topic.id}>
+                  <SidebarMenuButton
+                    className="topic-link"
+                    size="lg"
+                    disabled={studio.busy}
+                    isActive={activeTopic === topic.id}
+                    data-glass-option={activeTopic === topic.id ? "selected" : ""}
+                    onClick={() => onSelect(topic.id)}
+                  >
+                    <span className="topic-link-copy">
+                      <strong>{topic.topic}</strong>
+                      <span className="topic-link-meta">
+                        <Badge variant="secondary" title={[topic.textbook, topic.grade].filter(Boolean).join(" · ")}>
+                          {topic.textbook || topic.grade}
+                        </Badge>
+                        <small>{topic.slideCount || 0} 页{topic.hasDraft ? " · 草稿" : ""}</small>
+                      </span>
                     </span>
-                  </span>
-                  <span className="topic-versions">
-                    <Badge variant="outline" className="version-chip">v{topic.currentVersion}</Badge>
-                    {topic.pinnedCount > 0 && <Star className="topic-star" aria-label="含加星版本" />}
-                  </span>
-                </Button>
-              </li>
-            ))}
-          </ul>
-        </section>
+                    <span className="topic-versions">
+                      <Badge variant="outline" className="version-chip">v{topic.currentVersion}</Badge>
+                      {topic.pinnedCount > 0 && <Star className="topic-star" aria-label="含加星版本" />}
+                    </span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
+            </GlassList>
+          </SidebarGroupContent>
+        </SidebarGroup>
 
         {builtins.length > 0 && (
-          <details className="builtin-group" open>
-            <summary><span>内置课例</span><span>{builtins.length} <ChevronDown aria-hidden="true" size={14} /></span></summary>
-            <ul>
-              {builtins.map((item) => (
-                <li key={item.key}>
-                  <Button
-                    variant="ghost"
-                    className="builtin-link"
-                    disabled={studio.busy}
-                    onClick={() => onImport(item.key)}
-                    aria-label={"打开课例 " + item.topic}
-                  >
-                    <span>{item.topic}</span><Plus aria-hidden="true" />
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          </details>
+          <SidebarGroup className="builtin-group">
+            <details open>
+              <summary><span>内置课例</span><span>{builtins.length} <ChevronDown aria-hidden="true" size={14} /></span></summary>
+              <SidebarGroupContent>
+                <SidebarMenu>
+                  {builtins.map((item) => (
+                    <SidebarMenuItem key={item.key}>
+                      <SidebarMenuButton
+                        className="builtin-link"
+                        disabled={studio.busy}
+                        onClick={() => onImport(item.key)}
+                        aria-label={"打开课例 " + item.topic}
+                      >
+                        <span>{item.topic}</span><Plus aria-hidden="true" />
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  ))}
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </details>
+          </SidebarGroup>
         )}
-      </div>
+      </SidebarContent>
 
-      <div className="library-footer">
-        <button type="button" className="appearance-dock-btn" onClick={onOpenAppearance}>
+      <SidebarFooter className="library-footer">
+        <Button size="lg" className="appearance-dock-btn" onClick={onOpenAppearance}>
           <span className="appearance-dock-left">
             <span className="appearance-dock-dot" aria-hidden="true" />
             <span>外观与光学</span>
           </span>
           <span className="appearance-dock-tag">{presetLabel}</span>
-        </button>
-      </div>
+        </Button>
+      </SidebarFooter>
     </div>
-  )
-}
-
-function ThemeSwitch({ theme, onTheme }) {
-  return (
-    <div
-      className="theme-switch segmented"
-      role="group"
-      aria-label="明暗主题快捷切换"
-      style={{ "--segments": 2, "--segment": theme === "dark" ? 1 : 0 }}
-    >
-      <button
-        type="button"
-        aria-pressed={theme === "light"}
-        aria-label="切换到明亮主题"
-        title="明亮主题"
-        onClick={() => onTheme("light")}
-      >
-        <Sun aria-hidden="true" />
-      </button>
-      <button
-        type="button"
-        aria-pressed={theme === "dark"}
-        aria-label="切换到深色主题"
-        title="深色主题"
-        onClick={() => onTheme("dark")}
-      >
-        <Moon aria-hidden="true" />
-      </button>
-    </div>
-  )
-}
-
-function ViewSwitch({ view }) {
-  return (
-    <TabsList
-      aria-label="课题工作区"
-      className="workspace-tablist segmented"
-      style={{ "--segments": views.length, "--segment": Math.max(0, views.findIndex(([id]) => id === view)) }}
-    >
-      {views.map(([id, label, Icon]) => (
-        <TabsTrigger key={id} value={id}>
-          <Icon aria-hidden="true" />{label}
-        </TabsTrigger>
-      ))}
-    </TabsList>
   )
 }
 
@@ -217,41 +182,41 @@ function ExportActions({ entry, appearance }) {
   const label = entry?.isDraft ? "导出已保存的第 " + entry.version + " 版" : "导出离线 HTML 课件"
   return (
     <div className="export-actions">
-      {entry
-        ? (
-          <Button asChild className="export-primary" title={label}>
-            <a href={exportUrl(entry, "html", appearance)} aria-label="导出课件">
-              <Download aria-hidden="true" /><span>导出课件</span>
-            </a>
-          </Button>
-        )
-        : (
-          <Button disabled className="export-primary">
-            <Download aria-hidden="true" /><span>导出课件</span>
-          </Button>
-        )}
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="outline" className="export-more" size="icon" aria-label="更多导出选项" title="更多导出选项" disabled={!entry}>
-            <ChevronDown aria-hidden="true" />
-          </Button>
-        </DropdownMenuTrigger>
-        {entry && (
-          <DropdownMenuContent align="end" className="export-menu">
-            <DropdownMenuItem asChild><a href={exportUrl(entry, "docx")}><FileText />Word 教案</a></DropdownMenuItem>
-            <DropdownMenuItem asChild><a href={exportUrl(entry, "print")} target="_blank" rel="noopener"><Printer />打印 / PDF</a></DropdownMenuItem>
-          </DropdownMenuContent>
-        )}
-      </DropdownMenu>
+      {entry ? (
+        <a href={exportUrl(entry, "html", appearance)} className="export-primary" title={label} aria-label="导出课件">
+          <Glass className="export-material" aria-hidden="true" />
+          <Download aria-hidden="true" /><span>导出课件</span>
+        </a>
+      ) : (
+        <Button size="md" variant="filled" disabled className="export-primary" aria-label="导出课件" icon={<Download aria-hidden="true" />}>
+          <span>导出课件</span>
+        </Button>
+      )}
+      {entry ? (
+        <Menu
+          className="export-more"
+          aria-label="更多导出选项"
+          icon={<ChevronDown aria-hidden="true" />}
+          align="end"
+          items={[
+            { label: "Word 教案", icon: <FileText aria-hidden="true" />, onSelect: () => location.assign(exportUrl(entry, "docx")) },
+            { label: "打印 / PDF", icon: <Printer aria-hidden="true" />, onSelect: () => window.open(exportUrl(entry, "print"), "_blank", "noopener") },
+          ]}
+        />
+      ) : (
+        <Button size="md" disabled aria-label="更多导出选项" icon={<ChevronDown aria-hidden="true" />} />
+      )}
     </div>
   )
 }
 
 function LessonOverview({ lesson, onStage }) {
   const stages = lesson.design.process || []
+  const [chosenStage, setChosenStage] = useState(null)
+  const activeStage = stages.find((stage) => stage.id === chosenStage) || stages[0]
   const total = stages.reduce((sum, stage) => sum + (Number(stage.minutes) || 0), 0)
   return (
-    <section className="lesson-banner" data-prism-rim="" aria-label="课堂信息">
+    <Glass className="lesson-banner" variant="regular" role="region" aria-label="课堂信息">
       <div className="banner-title">
         <h2>课堂安排</h2>
         <div className="lesson-meta">
@@ -263,25 +228,35 @@ function LessonOverview({ lesson, onStage }) {
       {stages.length > 0 && total > 0 && (
         <div className="rhythm">
           <div className="rhythm-caption"><span>课堂节奏</span><span>合计 {total} 分钟</span></div>
-          <div className="rhythm-track" aria-label="课堂各环节时长">
-            {stages.map((stage, index) => (
-              <button
-                type="button"
-                key={stage.id}
-                data-tone={index % 6}
-                onClick={() => onStage(stage.id)}
-                style={{ flexGrow: Math.max(1, stage.minutes) }}
-                aria-label={stage.stage + "，" + stage.minutes + " 分钟"}
-                title={stage.stage + " · " + stage.minutes + " 分钟"}
-              >
-                {stage.minutes}
-              </button>
-            ))}
-          </div>
+          <GlassTrack
+            className="rhythm-track"
+            active={activeStage?.id}
+          >
+            <div className="rhythm-options" role="group" aria-label="课堂各环节时长">
+              {stages.map((stage, index) => (
+                <button
+                  type="button"
+                  key={stage.id}
+                  data-tone={index % 6}
+                  data-glass-option={activeStage?.id === stage.id ? "selected" : ""}
+                  aria-pressed={activeStage?.id === stage.id}
+                  onClick={() => {
+                    setChosenStage(stage.id)
+                    onStage(stage.id)
+                  }}
+                  style={{ flexGrow: Math.max(1, stage.minutes) }}
+                  aria-label={stage.stage + "，" + stage.minutes + " 分钟"}
+                  title={stage.stage + " · " + stage.minutes + " 分钟"}
+                >
+                  <span>{stage.minutes}</span>
+                </button>
+              ))}
+            </div>
+          </GlassTrack>
           <div className="rhythm-ends"><span>{stages[0].stage}</span><span>{stages.at(-1).stage}</span></div>
         </div>
       )}
-    </section>
+    </Glass>
   )
 }
 
@@ -289,20 +264,20 @@ function HomeState({ studio, onImport }) {
   if (!studio.ready) return <div className="loading-panel" role="status"><div className="loading-line" />正在读取课题库…</div>
   if (studio.loadError) return <ErrorNotice onRetry={studio.boot}>课题库读取失败 · {studio.loadError}</ErrorNotice>
   return (
-    <section className="empty-workspace" data-prism-rim="">
+    <Glass className="empty-workspace" variant="regular">
       <div className="empty-mark"><LibraryBig aria-hidden="true" size={26} /></div>
       <h2>开始备课</h2>
       <p>从左侧课题库打开已有教案，或点击下方内置精品课例快速进入教学设计与互动课件舞台。</p>
       <ul className="empty-lessons">
         {studio.library.builtins.map((item) => (
           <li key={item.key}>
-            <Button variant="ghost" disabled={studio.busy} onClick={() => onImport(item.key)}>
+            <Button size="lg" disabled={studio.busy} onClick={() => onImport(item.key)}>
               <span>{item.topic}</span><ArrowUpRight aria-hidden="true" />
             </Button>
           </li>
         ))}
       </ul>
-    </section>
+    </Glass>
   )
 }
 
@@ -391,8 +366,6 @@ function Studio() {
     rich.ensureKatex(() => rich.hydrateMath(document.getElementById("studio-root")))
   }, [])
 
-  useEffect(() => mountPrismRim(), [])
-
   useEffect(() => {
     function onKeyDown(event) {
       if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey) return
@@ -449,7 +422,7 @@ function Studio() {
     requestAnimationFrame(() => {
       const stage = document.getElementById(stageId(id))
       stage?.focus({ preventScroll: true })
-      stage?.scrollIntoView({ block: "start" })
+      stage?.scrollIntoView({ block: "start", behavior: allowsGlassMotion() ? "smooth" : "auto" })
     })
   }
 
@@ -467,12 +440,19 @@ function Studio() {
   }
 
   return (
-    <div
+    <SidebarProvider
       className="studio-shell"
+      shortcut={false}
+      onClickCapture={playGlassFeedback}
+      data-companion={appearance.companion ? "" : undefined}
       data-sidebar-collapsed={sidebarOpen ? undefined : "true"}
       data-sidebar-resizing={resizingSidebar ? "true" : undefined}
       style={{ "--sidebar-open-w": sidebarWidth + "px" }}
     >
+      <div className="studio-backdrop" data-glisse-backdrop="" aria-hidden="true">
+        <div className="studio-backdrop-light" />
+        <div className="studio-backdrop-ambient" />
+      </div>
       <ObsidianBackdrop
         theme={appearance.theme}
         palette={appearance.palette}
@@ -481,8 +461,10 @@ function Studio() {
         motion={appearance.motion}
       />
       <a className="skip-navigation" href="#studio-content">跳到工作区</a>
-      <aside className="desktop-library" aria-label="课题库" aria-hidden={!sidebarOpen || undefined}>
-        <TopicLibrary {...libraryProps} searchRef={desktopSearchRef} onCollapseSidebar={toggleSidebar} />
+      <aside className="desktop-library" inert={!sidebarOpen}>
+        <Sidebar className="library-panel" collapsible="none" aria-label="课题库">
+          <TopicLibrary {...libraryProps} searchRef={desktopSearchRef} onCollapseSidebar={toggleSidebar} />
+        </Sidebar>
         <div
           className="sidebar-resizer"
           role="separator"
@@ -498,37 +480,34 @@ function Studio() {
           onKeyDown={onSidebarResizerKeyDown}
         />
       </aside>
-      <main className="studio-workspace" id="studio-content" tabIndex={-1}>
-        <Tabs value={view} onValueChange={switchView} id="lesson-tabs" className="workspace-tabs">
-          <header className="workbench-bar" data-prism-rim="">
-            <div className="workbench-inner" data-has-lesson={Boolean(entry)}>
+      <SidebarInset className="studio-workspace" id="studio-content" tabIndex={-1}>
+        <header className="workbench-bar">
+          <Glass className="workbench-material" variant="regular" aria-hidden="true" />
+          <Toolbar
+            className="workbench-inner"
+            aria-label="工作台"
+            data-has-lesson={Boolean(entry)}
+            items={[
               <div className="workbench-identity">
                 {!sidebarOpen && (
                   <Button
-                    type="button"
                     className="sidebar-toggle"
-                    variant="outline"
-                    size="icon"
+                    icon={<PanelLeftOpen aria-hidden="true" />}
                     aria-expanded={false}
                     aria-label="展开课题库侧边栏"
                     title="展开侧边栏"
                     onClick={toggleSidebar}
-                  >
-                    <PanelLeftOpen aria-hidden="true" size={15} />
-                  </Button>
+                  />
                 )}
-                <Dialog open={drawerOpen} onOpenChange={setDrawerOpen}>
-                  <DialogTrigger asChild>
-                    <Button className="library-toggle" variant="outline" size="icon" aria-label="打开课题库">
-                      <PanelLeft aria-hidden="true" />
-                    </Button>
-                  </DialogTrigger>
-                  <DialogContent className="library-drawer">
-                    <DialogTitle className="sr-only">课题库</DialogTitle>
-                    <DialogDescription className="sr-only">查找并打开教案与课件</DialogDescription>
-                    <TopicLibrary {...libraryProps} />
-                  </DialogContent>
-                </Dialog>
+                <Button
+                  className="library-toggle"
+                  size="md"
+                  icon={<PanelLeft aria-hidden="true" />}
+                  aria-label="打开课题库"
+                  aria-haspopup="dialog"
+                  aria-expanded={drawerOpen}
+                  onClick={() => setDrawerOpen(true)}
+                />
                 <div className="workbench-title">
                   <div className="title-line">
                     <h1 title={entry?.lesson.topic}>{entry?.lesson.topic || "备课工作台"}</h1>
@@ -540,81 +519,103 @@ function Studio() {
                   </div>
                   {entry && <p>{[entry.lesson.textbook, entry.lesson.grade].filter(Boolean).join(" · ")}</p>}
                 </div>
-              </div>
-              {entry && <ViewSwitch view={view} />}
+              </div>,
+              entry ? (
+                <GlassSegments
+                  className="workspace-tablist"
+                  size="lg"
+                  aria-label="课题工作区"
+                  items={views}
+                  value={view}
+                  onValueChange={switchView}
+                />
+              ) : null,
               <div className="workbench-actions">
-                <ThemeSwitch theme={appearance.theme} onTheme={appearance.selectTheme} />
+                <GlassSegments
+                  className="theme-switch"
+                  size="sm"
+                  aria-label="明暗主题快捷切换"
+                  items={themes}
+                  value={appearance.theme}
+                  onValueChange={appearance.selectTheme}
+                />
                 <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
                   className="appearance-trigger"
+                  size="md"
+                  icon={<SlidersHorizontal aria-hidden="true" />}
                   aria-label="外观与光学设置"
                   title={"外观设置 · " + appearance.preset.zhLabel}
                   onClick={() => setAppearanceOpen(true)}
-                >
-                  <SlidersHorizontal aria-hidden="true" size={14} />
-                </Button>
+                />
                 <ExportActions entry={entry} appearance={appearance} />
-              </div>
-            </div>
-          </header>
+              </div>,
+            ].filter(Boolean)}
+          />
+        </header>
 
-          <div className="workspace-inner">
-            {entry ? (
-              <>
-                {entry.historical && (
-                  <div className="historical-banner">
-                    <History aria-hidden="true" size={17} /><span>正在预览历史版本</span>
-                    <Button size="sm" variant="outline" disabled={studio.busy} onClick={() => changeTopic(entry.topicId)}>
-                      <ArrowLeft aria-hidden="true" />返回当前版本
-                    </Button>
-                  </div>
-                )}
-                <TabsContent value="design" className="workspace-panel">
-                  <LessonOverview lesson={entry.lesson} onStage={jumpToStage} />
-                  <LessonDesign studio={studio} onSlide={jumpToSlide} onAction={setAction} />
-                </TabsContent>
-                <TabsContent value="slides" className="workspace-panel">
-                  <LessonSlides
-                    studio={studio}
-                    entry={entry}
-                    page={page}
-                    onPage={setPage}
-                    saveAnnotations={studio.saveAnnotations}
-                    appearance={appearance}
-                    onAction={setAction}
-                  />
-                </TabsContent>
-                <TabsContent value="history" className="workspace-panel">
-                  <LessonHistory
-                    key={entry.topicId}
-                    studio={studio}
-                    onAction={setAction}
-                    onPreview={(version) => changeTopic(entry.topicId, version)}
-                  />
-                </TabsContent>
-              </>
-            ) : (
-              <HomeState studio={studio} onImport={importTopic} />
-            )}
-          </div>
-        </Tabs>
-      </main>
+        <div className="workspace-inner">
+          {entry ? (
+            <>
+              {entry.historical && (
+                <Glass className="historical-banner" variant="regular">
+                  <History aria-hidden="true" size={17} /><span>正在预览历史版本</span>
+                  <Button size="sm" icon={<ArrowLeft aria-hidden="true" />} disabled={studio.busy} onClick={() => changeTopic(entry.topicId)}>
+                    返回当前版本
+                  </Button>
+                </Glass>
+              )}
+              {view === "design" && <div className="workspace-panel">
+                <LessonOverview key={entry.topicId} lesson={entry.lesson} onStage={jumpToStage} />
+                <LessonDesign studio={studio} onSlide={jumpToSlide} onAction={setAction} />
+              </div>}
+              {view === "slides" && <div className="workspace-panel">
+                <LessonSlides
+                  studio={studio}
+                  entry={entry}
+                  page={page}
+                  onPage={setPage}
+                  saveAnnotations={studio.saveAnnotations}
+                  appearance={appearance}
+                  onAction={setAction}
+                />
+              </div>}
+              {view === "history" && <div className="workspace-panel">
+                <LessonHistory
+                  key={entry.topicId}
+                  studio={studio}
+                  onAction={setAction}
+                  onPreview={(version) => changeTopic(entry.topicId, version)}
+                />
+              </div>}
+            </>
+          ) : (
+            <HomeState studio={studio} onImport={importTopic} />
+          )}
+        </div>
+      </SidebarInset>
 
+      <Modal className="library-drawer" title="课题库" closeButton={false} open={drawerOpen} onOpenChange={setDrawerOpen}>
+        <Modal.Header className="library-drawer-heading">
+          <Modal.Title>课题库</Modal.Title>
+          <Modal.Close aria-label="关闭课题库" />
+        </Modal.Header>
+        <Modal.Body>
+          <TopicLibrary {...libraryProps} />
+        </Modal.Body>
+      </Modal>
       <AppearancePanel open={appearanceOpen} onOpenChange={setAppearanceOpen} appearance={appearance} />
       {action && <ActionDialog key={action.title} action={action} onClose={() => setAction(null)} />}
       <PixelCompanion enabled={appearance.companion} />
 
       <div className="notice-space" aria-live="polite" aria-atomic="true">
         {studio.notice && (
-          <div className="notice" data-kind={studio.notice.kind}>
+          <Glass className="notice" variant="regular" data-kind={studio.notice.kind}>
             {studio.notice.kind === "error" ? <CircleAlert aria-hidden="true" /> : <CircleCheck aria-hidden="true" />}
             <span>{studio.notice.text}</span>
-          </div>
+          </Glass>
         )}
       </div>
-    </div>
+    </SidebarProvider>
   )
 }
 

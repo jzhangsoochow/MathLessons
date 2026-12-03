@@ -1370,7 +1370,7 @@
             <div class="mls-stage-shell">
               <div class="mls-slide-host" style="position:absolute;inset:0"></div>
               <div class="mls-ink-layer"><canvas></canvas></div>
-              <div class="mls-ink-bar">
+              <div class="mls-ink-bar" role="group" aria-label="批注工具">
                 <button type="button" class="mls-swatch active" data-col="#e11d48" style="background:#e11d48" aria-label="红笔" aria-pressed="true" title="红笔"></button>
                 <button type="button" class="mls-swatch" data-col="#2563eb" style="background:#2563eb" aria-label="蓝笔" aria-pressed="false" title="蓝笔"></button>
                 <button type="button" class="mls-swatch" data-col="#059669" style="background:#059669" aria-label="绿笔" aria-pressed="false" title="绿笔"></button>
@@ -1383,7 +1383,7 @@
               </div>
             </div>
           </div>
-          <div class="mls-bar">
+          <div class="mls-bar" role="group" aria-label="播放控制">
             <div class="mls-bar-group">
               <button class="mls-pbtn" data-act="prev" title="上一页 (←)">上页</button>
               <span class="mls-pnum" aria-live="polite">1 / 1</span>

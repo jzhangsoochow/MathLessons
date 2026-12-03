@@ -1,13 +1,13 @@
 import { useState } from "react"
 import { ArrowDown, ArrowUp, RotateCcw, SlidersHorizontal, Type } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import { Button, Glass, Input, Slider } from "glisse"
+import { GlassSegments } from "./glass-list"
 import { Textarea } from "@/components/ui/textarea"
 
 const DENSITY_OPTIONS = [
-  { id: "compact", label: "紧凑" },
-  { id: "normal", label: "标准" },
-  { id: "airy", label: "舒展" },
+  { value: "compact", label: "紧凑" },
+  { value: "normal", label: "标准" },
+  { value: "airy", label: "舒展" },
 ]
 
 const DEFAULT_SPLIT = {
@@ -27,13 +27,13 @@ function SliderField({ label, value, min, max, step, unit = "%", display, onChan
         <span>{label}</span>
         <output className="tuner-val">{display ?? `${value}${unit}`}</output>
       </span>
-      <input
-        type="range"
+      <Slider
+        aria-label={label}
         min={min}
         max={max}
         step={step}
         value={value}
-        onChange={(event) => onChange(Number(event.target.value))}
+        onValueChange={onChange}
       />
     </label>
   )
@@ -47,7 +47,7 @@ function SlideContentFields({ slide, onPatch }) {
       <>
         <label className="field">
           <span>副标题</span>
-          <Input value={slide.subtitle || ""} onChange={(e) => onPatch({ subtitle: e.target.value })} />
+          <Input value={slide.subtitle || ""} onValueChange={(value) => onPatch({ subtitle: value })} />
         </label>
         <label className="field">
           <span>核心素养<small>每行一项</small></span>
@@ -85,7 +85,7 @@ function SlideContentFields({ slide, onPatch }) {
           <span>核心定义标题</span>
           <Input
             value={slide.definition?.label || ""}
-            onChange={(e) => onPatch({ definition: { ...(slide.definition || {}), label: e.target.value } })}
+            onValueChange={(value) => onPatch({ definition: { ...(slide.definition || {}), label: value } })}
           />
         </label>
         <label className="field">
@@ -97,7 +97,7 @@ function SlideContentFields({ slide, onPatch }) {
         </label>
         <label className="field">
           <span>核心公式<small>纯 LaTeX，无需 $</small></span>
-          <Input value={slide.formula || ""} onChange={(e) => onPatch({ formula: e.target.value })} />
+          <Input value={slide.formula || ""} onValueChange={(value) => onPatch({ formula: value })} />
         </label>
         {slide.think && (
           <>
@@ -139,14 +139,14 @@ function SlideContentFields({ slide, onPatch }) {
           <span>动态公式模板<small>用 {"{参数名}"} 占位</small></span>
           <Input
             value={graph.display || ""}
-            onChange={(e) => onPatch({ graph: { ...graph, display: e.target.value } })}
+            onValueChange={(value) => onPatch({ graph: { ...graph, display: value } })}
           />
         </label>
         <div className="tuner-view-grid">
-          <label className="field"><span>x 最小</span><Input type="number" step="0.5" value={view.xmin ?? -6} onChange={(e) => updateView("xmin", e.target.value)} /></label>
-          <label className="field"><span>x 最大</span><Input type="number" step="0.5" value={view.xmax ?? 6} onChange={(e) => updateView("xmax", e.target.value)} /></label>
-          <label className="field"><span>y 最小</span><Input type="number" step="0.5" value={view.ymin ?? -4} onChange={(e) => updateView("ymin", e.target.value)} /></label>
-          <label className="field"><span>y 最大</span><Input type="number" step="0.5" value={view.ymax ?? 4} onChange={(e) => updateView("ymax", e.target.value)} /></label>
+          <label className="field"><span>x 最小</span><Input type="number" step="0.5" value={String(view.xmin ?? -6)} onValueChange={(value) => updateView("xmin", value)} /></label>
+          <label className="field"><span>x 最大</span><Input type="number" step="0.5" value={String(view.xmax ?? 6)} onValueChange={(value) => updateView("xmax", value)} /></label>
+          <label className="field"><span>y 最小</span><Input type="number" step="0.5" value={String(view.ymin ?? -4)} onValueChange={(value) => updateView("ymin", value)} /></label>
+          <label className="field"><span>y 最大</span><Input type="number" step="0.5" value={String(view.ymax ?? 4)} onValueChange={(value) => updateView("ymax", value)} /></label>
         </div>
         {(slide.observe || []).map((obs, idx) => (
           <div className="tuner-subcard" key={idx}>
@@ -155,8 +155,8 @@ function SlideContentFields({ slide, onPatch }) {
               <span>问题</span>
               <Input
                 value={obs.q || ""}
-                onChange={(e) => {
-                  const next = (slide.observe || []).map((item, i) => i === idx ? { ...item, q: e.target.value } : item)
+                onValueChange={(value) => {
+                  const next = (slide.observe || []).map((item, i) => i === idx ? { ...item, q: value } : item)
                   onPatch({ observe: next })
                 }}
               />
@@ -192,8 +192,8 @@ function SlideContentFields({ slide, onPatch }) {
                 <span>标签</span>
                 <Input
                   value={st.tag || ""}
-                  onChange={(e) => {
-                    const next = (slide.steps || []).map((item, i) => i === idx ? { ...item, tag: e.target.value } : item)
+                  onValueChange={(value) => {
+                    const next = (slide.steps || []).map((item, i) => i === idx ? { ...item, tag: value } : item)
                     onPatch({ steps: next })
                   }}
                 />
@@ -202,8 +202,8 @@ function SlideContentFields({ slide, onPatch }) {
                 <span>小标题</span>
                 <Input
                   value={st.title || ""}
-                  onChange={(e) => {
-                    const next = (slide.steps || []).map((item, i) => i === idx ? { ...item, title: e.target.value } : item)
+                  onValueChange={(value) => {
+                    const next = (slide.steps || []).map((item, i) => i === idx ? { ...item, title: value } : item)
                     onPatch({ steps: next })
                   }}
                 />
@@ -232,7 +232,7 @@ function SlideContentFields({ slide, onPatch }) {
           <span>表头<small>用 | 分隔各列</small></span>
           <Input
             value={(slide.headers || []).join(" | ")}
-            onChange={(e) => onPatch({ headers: e.target.value.split("|").map((c) => c.trim()) })}
+            onValueChange={(value) => onPatch({ headers: value.split("|").map((c) => c.trim()) })}
           />
         </label>
         {(slide.rows || []).map((row, ri) => (
@@ -304,7 +304,7 @@ function SlideContentFields({ slide, onPatch }) {
       <>
         <label className="field">
           <span>中心主题</span>
-          <Input value={slide.center || ""} onChange={(e) => onPatch({ center: e.target.value })} />
+          <Input value={slide.center || ""} onValueChange={(value) => onPatch({ center: value })} />
         </label>
         {(slide.branches || []).map((b, bi) => (
           <div className="tuner-subcard" key={bi}>
@@ -313,8 +313,8 @@ function SlideContentFields({ slide, onPatch }) {
               <span>分支标题</span>
               <Input
                 value={b.title || ""}
-                onChange={(e) => {
-                  const next = (slide.branches || []).map((item, i) => i === bi ? { ...item, title: e.target.value } : item)
+                onValueChange={(value) => {
+                  const next = (slide.branches || []).map((item, i) => i === bi ? { ...item, title: value } : item)
                   onPatch({ branches: next })
                 }}
               />
@@ -342,9 +342,9 @@ function SlideContentFields({ slide, onPatch }) {
                 <span>层级</span>
                 <Input
                   value={item.level || ""}
-                  onChange={(e) => {
+                  onValueChange={(value) => {
                     const next = (slide.homework || []).map((hw, i) =>
-                      i === hi ? { ...item, level: e.target.value } : hw
+                      i === hi ? { ...item, level: value } : hw
                     )
                     onPatch({ homework: next })
                   }}
@@ -384,7 +384,7 @@ export function SlideTuner({ slide, page, total, disabled, onPatch, onMove }) {
   const split = Number(style.split) || DEFAULT_SPLIT[slide.type] || 50
 
   const patchStyle = (next) => {
-    onPatch({ style: { ...style, ...next } })
+    if (!disabled) onPatch({ style: { ...style, ...next } })
   }
 
   const resetStyle = () => {
@@ -392,32 +392,30 @@ export function SlideTuner({ slide, page, total, disabled, onPatch, onMove }) {
   }
 
   return (
-    <aside className="slide-tuner" aria-label="课件微调面板">
+    <Glass className="slide-tuner" variant="regular" role="complementary" aria-label="课件微调面板">
       <div className="tuner-head">
         <h2>微调第 {page + 1} 页</h2>
-        <div
-          className="segmented tuner-tabs"
-          role="group"
+        <GlassSegments
+          className="tuner-tabs"
+          size="sm"
           aria-label="微调分类"
-          style={{ "--segments": 2, "--segment": tab === "content" ? 1 : 0 }}
-        >
-          <button type="button" aria-pressed={tab === "layout"} onClick={() => setTab("layout")}>
-            <SlidersHorizontal size={12} aria-hidden="true" />版式
-          </button>
-          <button type="button" aria-pressed={tab === "content"} onClick={() => setTab("content")}>
-            <Type size={12} aria-hidden="true" />内容
-          </button>
-        </div>
+          items={[
+            { value: "layout", label: <><SlidersHorizontal aria-hidden="true" />版式</> },
+            { value: "content", label: <><Type aria-hidden="true" />内容</> },
+          ]}
+          value={tab}
+          onValueChange={setTab}
+        />
       </div>
 
       <fieldset className="tuner-body" disabled={disabled}>
         <label className="field">
           <span>本页标题</span>
-          <Input value={slide.title || ""} onChange={(e) => onPatch({ title: e.target.value })} />
+          <Input value={slide.title || ""} onValueChange={(value) => onPatch({ title: value })} />
         </label>
         <label className="field">
           <span>环节标签</span>
-          <Input value={slide.section || ""} onChange={(e) => onPatch({ section: e.target.value })} />
+          <Input value={slide.section || ""} onValueChange={(value) => onPatch({ section: value })} />
         </label>
 
         {tab === "layout" ? (
@@ -441,23 +439,13 @@ export function SlideTuner({ slide, page, total, disabled, onPatch, onMove }) {
             />
             <div className="field">
               <span>排版留白密度</span>
-              <div
-                className="segmented tuner-density"
-                role="group"
+              <GlassSegments
+                className="tuner-density"
                 aria-label="排版留白密度"
-                style={{ "--segments": 3, "--segment": Math.max(0, DENSITY_OPTIONS.findIndex((d) => d.id === density)) }}
-              >
-                {DENSITY_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    aria-pressed={density === opt.id}
-                    onClick={() => patchStyle({ density: opt.id })}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
+                items={DENSITY_OPTIONS}
+                value={density}
+                onValueChange={(value) => patchStyle({ density: value })}
+              />
             </div>
             {supportsSplit && (
               <SliderField
@@ -473,15 +461,15 @@ export function SlideTuner({ slide, page, total, disabled, onPatch, onMove }) {
 
             <div className="tuner-divider" />
             <div className="tuner-actions-row">
-              <Button type="button" size="sm" variant="outline" disabled={page <= 0} onClick={() => onMove(-1)}>
-                <ArrowUp size={13} aria-hidden="true" />上移一页
+              <Button type="button" size="sm" icon={<ArrowUp aria-hidden="true" />} disabled={page <= 0} onClick={() => onMove(-1)}>
+                上移一页
               </Button>
-              <Button type="button" size="sm" variant="outline" disabled={page >= total - 1} onClick={() => onMove(1)}>
-                <ArrowDown size={13} aria-hidden="true" />下移一页
+              <Button type="button" size="sm" icon={<ArrowDown aria-hidden="true" />} disabled={page >= total - 1} onClick={() => onMove(1)}>
+                下移一页
               </Button>
             </div>
-            <Button type="button" size="sm" variant="ghost" className="tuner-reset-btn" onClick={resetStyle}>
-              <RotateCcw size={13} aria-hidden="true" />恢复本页默认版式
+            <Button type="button" size="sm" icon={<RotateCcw aria-hidden="true" />} className="tuner-reset-btn" onClick={resetStyle}>
+              恢复本页默认版式
             </Button>
           </>
         ) : (
@@ -495,6 +483,6 @@ export function SlideTuner({ slide, page, total, disabled, onPatch, onMove }) {
           支持 <code>$公式$</code> 与 <code>**高亮**</code>，微调自动存为草稿并在导出 HTML 中生效。
         </p>
       </fieldset>
-    </aside>
+    </Glass>
   )
 }

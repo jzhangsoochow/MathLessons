@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-studio-theme="light" data-prism-palette="obsidian" data-prism-accent="auto" data-prism-corners="balanced" data-prism-ambient="0.7" data-prism-motion="standard">
+<html lang="zh-CN" data-studio-theme="light" data-theme="light" data-prism-palette="obsidian" data-prism-accent="auto" data-prism-corners="balanced" data-prism-ambient="0.7" data-prism-motion="standard">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -13,6 +13,7 @@
         var mode = cfg && cfg.themeMode ? cfg.themeMode : (localStorage.getItem("math-lesson-studio-theme") || "system");
         var sysDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
         root.dataset.studioTheme = mode === "dark" || mode === "light" ? mode : (sysDark ? "dark" : "light");
+        root.dataset.theme = root.dataset.studioTheme;
         root.dataset.prismPalette = cfg && (cfg.palette === "warm" || cfg.palette === "obsidian") ? cfg.palette : "obsidian";
         root.dataset.prismAccent = cfg && cfg.accent ? cfg.accent : "auto";
         root.dataset.prismCorners = cfg && cfg.corners ? cfg.corners : "balanced";
