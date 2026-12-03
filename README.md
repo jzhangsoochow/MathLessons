@@ -18,8 +18,8 @@
 
 ### 教学设计
 
-![数学备课工坊教学设计页面，展示课题库、课堂安排和教案目录](./assets/demo/studio-lesson.jpg)
+![数学备课工坊教学设计页面，展示课题库、课堂安排和教案目录](./assets/demo/studio-lesson-obsidian.jpg)
 
 ### 互动课件
 
-![函数的单调性互动课件，展示坐标图、参数滑块和课件目录](./assets/demo/studio-slides.jpg)
+![函数的单调性互动课件，展示坐标图、参数滑块和课件目录](./assets/demo/studio-slides-obsidian.jpg)
