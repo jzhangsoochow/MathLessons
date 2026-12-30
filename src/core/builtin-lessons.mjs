@@ -47,7 +47,7 @@ function normStr(s) {
     .replace(/图像/g, '图象');
 }
 
-export function matchBuiltinLesson(topicQuery) {
+export function matchBuiltinLesson(topicQuery, { exactOnly = false } = {}) {
   const q = normStr(topicQuery);
   if (!q) return null;
   const all = listBuiltinLessons();
@@ -57,6 +57,7 @@ export function matchBuiltinLesson(topicQuery) {
     const candidates = [item.lesson.topic, ...item.aliases].map(normStr);
     if (candidates.some((c) => c === q)) return item;
   }
+  if (exactOnly || !q) return null;
   // Substring match
   for (const item of all) {
     const candidates = [item.lesson.topic, ...item.aliases].map(normStr);

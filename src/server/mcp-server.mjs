@@ -8,7 +8,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LessonStore, resolveDefaultDataDir } from '../core/store.mjs';
-import { createLessonSkeleton, DEFAULT_DURATION, DEFAULT_TEXTBOOK, slugifyTopic } from '../core/schema.mjs';
+import { createLessonSkeleton, normalizeLesson, DEFAULT_DURATION, DEFAULT_TEXTBOOK, slugifyTopic } from '../core/schema.mjs';
+import { prepareTeaching, statedDuration, applyOutline, distributeMinutes, storyboard } from '../core/teaching.mjs';
+import { activities, createActivity } from '../core/activities.mjs';
 import { matchBuiltinLesson } from '../core/builtin-lessons.mjs';
 import { validateLesson } from '../core/validator.mjs';
 import { buildPrintableLessonHtml, buildStandaloneSlideHtml } from '../exporters/html-exporter.mjs';
@@ -27,7 +29,7 @@ export const SERVER_INFO = {
 export const TOOL_DEFINITIONS = [
   {
     name: 'lesson_start',
-    description: '新建或打开一个高中数学课题。优先检查本地课题库与 5 个内置精品课例；未命中时返回标准教案与课件骨架及编写规范，供模型填充后校验保存。',
+    description: '新建或打开高中数学课题。教师给出思路时传入 outline 原文和可选 flow，优先保留顺序与例题，按需研讨。定制备课先返回方案，不会自动保存内置模板。',
     inputSchema: {
       type: 'object',
       properties: {
@@ -38,6 +40,16 @@ export const TOOL_DEFINITIONS = [
         type: { type: 'string', description: '课型：新授课 / 习题课 / 复习课 / 探究课' },
         minutes: { type: 'number', description: '课时时长（分钟），默认 45' },
         notes: { type: 'string', description: '补充要求，如"学生基础较弱""增加含参例题"' },
+        outline: { type: 'string', description: '教师的完整讲课逻辑原文，保留顺序、板书、停顿、例题及不展示的答案。' },
+        flow: { type: 'array', description: '按原意整理的环节，保持顺序。', items: { type: 'object', properties: {
+          id: { type: 'string' }, stage: { type: 'string' }, minutes: { type: 'number' },
+          teacher: { type: 'string' }, student: { type: 'string' }, intent: { type: 'string' },
+        }, required: ['stage'] } },
+        mode: { type: 'string', enum: ['auto', 'collaborative', 'teacher'], description: '可省略，按输入自动识别自主、协作、教师主导。' },
+        discussion: { type: 'boolean', description: '按原思路直接做时设为 false。' },
+        decisions: { type: 'array', items: { type: 'string' }, description: '已定事项，不再追问。' },
+        suggestions: { type: 'array', items: { type: 'string' }, description: '尚未采纳的改进建议，只记录在备课材料中。' },
+        profile: { type: 'string', enum: ['daily', 'showcase', 'practice'] },
         variant: { type: 'string', description: '班级/版本变体（可选），如"实验班"' },
       },
       required: ['topic'],
@@ -58,7 +70,7 @@ export const TOOL_DEFINITIONS = [
   },
   {
     name: 'lesson_validate',
-    description: '对 Lesson JSON 执行质量自检：结构、稳定 ID、数学表达式安全编译与采样、LaTeX 括号配对、动画时长（0.3-0.8s）、字数密度/填充率预估与环节时长总和。保存前必须调用直至 errors 为空。',
+    description: '对 Lesson JSON 执行质量自检：结构、稳定 ID、数学表达式安全编译与采样、LaTeX 括号配对、动画时长（0.3-0.8s）、参数联动、备课主线、分镜、内容长度与环节总时长。保存前必须调用直至 errors 为空。',
     inputSchema: {
       type: 'object',
       properties: {
@@ -74,6 +86,7 @@ export const TOOL_DEFINITIONS = [
       type: 'object',
       properties: {
         topicId: { type: 'string', description: '课题 ID（新建时可省略，自动按课题生成）' },
+        draftUpdatedAt: { type: 'string', description: '若合并了工作台草稿，传入 lesson_get 返回的草稿时间，并提供 baseVersion。' },
         lesson: { type: 'object', description: '完整的 Lesson JSON 对象' },
         note: { type: 'string', description: '本次版本说明' },
         prompt: { type: 'string', description: '触发本次生成的老师指令（可选）' },
@@ -85,7 +98,7 @@ export const TOOL_DEFINITIONS = [
   },
   {
     name: 'lesson_update',
-    description: '按稳定 ID 对现有课题执行语义局部修改（不重写整课），自动写入细粒度修改记录并生成新版本。支持 op: set_meta / set_design / upsert_process / delete_process / reorder_process / upsert_slide / update_slide / delete_slide / reorder_slides / upsert_quiz_item / delete_quiz_item。',
+    description: '按稳定 ID 对现有课题执行语义局部修改（不重写整课），自动写入细粒度修改记录并生成新版本。支持 op: set_meta / set_planning / set_design / upsert_process / delete_process / reorder_process / upsert_slide / update_slide / delete_slide / reorder_slides / upsert_quiz_item / delete_quiz_item。',
     inputSchema: {
       type: 'object',
       properties: {
@@ -183,6 +196,8 @@ export const TOOL_DEFINITIONS = [
         topicId: { type: 'string', description: '课题 ID' },
         version: { type: 'integer', description: '版本号（默认最新版）' },
         format: { type: 'string', enum: ['html', 'docx', 'print-html'], description: '导出格式' },
+        audience: { type: 'string', enum: ['teacher', 'student'], description: '学生分享版仅支持 HTML，移除教师备注、教案及手写批注，保留自测答案与解析。' },
+        profile: { type: 'string', enum: ['daily', 'showcase', 'practice'] },
         theme: { type: 'string', enum: ['light', 'dark'], description: '课件主题（仅 html 有效，默认 light）' },
         outputDir: { type: 'string', description: '可选：额外复制一份到指定目录（如当前工作区）' },
       },
@@ -209,6 +224,7 @@ export const PROMPT_DEFINITIONS = [
     arguments: [
       { name: 'topic', description: '课题名称，如"函数的单调性"', required: true },
       { name: 'notes', description: '补充要求（教材/课型/时长/学情）', required: false },
+      { name: 'outline', description: '教师的课堂流程和具体讲法', required: false },
     ],
   },
   {
@@ -251,28 +267,45 @@ export class MathLessonMcpRuntime {
         if (!topic) throw new Error('请提供课题名称 topic');
         const textbook = a.textbook || cfg.defaultTextbook || DEFAULT_TEXTBOOK;
         const grade = a.grade || '';
-        const duration = Number(a.minutes) || DEFAULT_DURATION;
+        const requestedDuration = a.minutes || statedDuration(a);
+        const duration = requestedDuration || DEFAULT_DURATION;
         const type = a.type || '新授课';
         const variant = a.variant || '';
 
         // 1. Check existing saved topic
-        const existingId = this.store.findTopicId(topic, a.textbook || '', grade, variant);
+        const matched = matchBuiltinLesson(topic, { exactOnly:true });
+        if (a.minutes != null && !(Number.isFinite(a.minutes) && a.minutes > 0)) throw new Error('课时时长必须是正数');
+        if (a.profile && !['daily','showcase','practice'].includes(a.profile)) throw new Error('未知放映版式');
+        const existingId = this.store.findTopicId(topic, a.textbook || '', grade, variant)
+          || (matched && this.store.findTopicId(matched.lesson.topic, a.textbook || matched.lesson.textbook, grade || matched.lesson.grade, variant));
+        const existing = existingId ? this.store.getLesson(existingId) : null;
+        const intent = prepareTeaching({
+          ...a, decisions: a.decisions ?? existing?.lesson.planning?.decisions,
+        }, requestedDuration || existing?.lesson.duration || duration);
+        const custom = intent.planning.mode !== 'auto' || a.notes || a.outline || a.flow?.length || a.decisions?.length || a.suggestions?.length
+          || (matched && ((a.minutes && duration !== matched.lesson.duration) ||
+            (a.type && a.type !== matched.lesson.type) || (a.chapter && a.chapter !== matched.lesson.chapter)
+            || (grade && grade !== matched.lesson.grade) || (a.textbook && a.textbook !== matched.lesson.textbook)));
         if (existingId) {
-          const cur = this.store.getLesson(existingId);
+          const cur = existing;
+          const hasDraft = this.store.getTopicMeta(existingId).hasDraft;
           return {
             status: 'existing',
             topicId: existingId,
-            currentVersion: cur.version,
-            message: `本地课题库已存在《${cur.lesson.topic}》（当前 v${cur.version}）。如需调整请使用 lesson_update。`,
+            currentVersion: cur.version, hasDraft,
+            intent,
+            storyboard: storyboard(cur.lesson),
+            ...(custom || (a.profile && a.profile !== cur.lesson.profile) ? { requested: { ...a }, next: '先核对新要求和现有分镜。用 set_planning 记录主线、按 ID 修改，不要直接打开旧版交差。' } : {}),
+            message: hasDraft ? '工作台有未提交的草稿。请用 lesson_get 的 preferDraft 查看，保留现有内容。' : `本地课题库已存在《${cur.lesson.topic}》（当前 v${cur.version}）。如需调整请使用 lesson_update。`,
             lesson: cur.lesson,
           };
         }
 
         // 2. Check curated built-in lessons
-        const matched = matchBuiltinLesson(topic);
-        if (matched) {
+        if (matched && !custom) {
           const lesson = {
             ...matched.lesson,
+            profile: a.profile || matched.lesson.profile,
             textbook: a.textbook || matched.lesson.textbook,
             grade: a.grade || matched.lesson.grade,
             duration: a.minutes ? duration : matched.lesson.duration,
@@ -281,6 +314,8 @@ export class MathLessonMcpRuntime {
             notes: a.notes || matched.lesson.notes || '',
           };
           const topicId = slugifyTopic(lesson.topic, lesson.textbook, lesson.grade, variant);
+          const check = validateLesson(lesson);
+          if (!check.ok) throw new Error(check.errors[0].message);
           const saved = this.store.saveVersion(topicId, lesson, {
             source: 'builtin',
             actor: '精品课例库',
@@ -292,26 +327,49 @@ export class MathLessonMcpRuntime {
             status: 'builtin_loaded',
             topicId: saved.topicId,
             currentVersion: saved.version,
-            message: `已命中内置精品课例《${lesson.topic}》并存入课题库（v${saved.version}）。若老师有补充要求（如"${a.notes || '无'}"），可继续用 lesson_update 定制，或直接调用 open_studio 展示。`,
+            intent,
+            storyboard: storyboard(saved.lesson),
+            message: '已保存内置课例，核对教师要求后可直接预览，无需再次保存。',
             lesson: saved.lesson,
           };
         }
 
         // 3. Return skeleton + instructions
-        const skeleton = createLessonSkeleton({
-          topic,
-          textbook,
-          grade: grade || '必修第一册',
-          chapter: a.chapter || '',
-          type,
-          duration,
-          notes: a.notes || '',
-        });
+        const metadata = {
+          topic: matched?.lesson.topic || topic,
+          textbook: a.textbook || matched?.lesson.textbook || textbook,
+          grade: grade || matched?.lesson.grade || '必修第一册',
+          chapter: a.chapter || matched?.lesson.chapter || '',
+          type, duration, variant, profile: a.profile || 'daily', notes: a.notes || '',
+        };
+        const skeleton = applyOutline(
+          matched && !intent.planning.flow.length
+            ? { ...structuredClone(matched.lesson), ...metadata }
+            : createLessonSkeleton(metadata),
+          intent.planning, a.flow
+        );
+        if (matched && !intent.planning.flow.length && duration !== matched.lesson.duration) {
+          const rows = skeleton.design.process;
+          const times = distributeMinutes(rows.map(row => row.minutes), duration);
+          rows.forEach((row,i) => { row.minutes = times[i]; });
+        }
+        const suggested = /截面|截正方体/.test(topic) ? 'section' : /频率|随机模拟|重复试验/.test(topic) ? 'probability'
+          : /弦长|弦心距/.test(topic) ? 'chord' : /二次函数|抛物线与横轴/.test(topic) ? 'parabola' : null;
+        if (!matched && !intent.planning.flow.length && suggested) {
+          const activity = createActivity(suggested,'s3');
+          skeleton.slides[2] = activity;
+          Object.assign(skeleton.design.process[1], {
+            teacher: activity.cue.teacher || activity.task, student: activity.cue.student || activity.task,
+          });
+        }
         const topicId = slugifyTopic(skeleton.topic, skeleton.textbook, skeleton.grade, variant);
         return {
           status: 'skeleton',
           topicId,
-          message: `未命中已有课题或精品库，已生成《${topic}》标准骨架。请按 math-lesson 技能规范补全教案与 8–10 页互动课件，调用 lesson_validate 至零错误后再调用 lesson_save。`,
+          intent,
+          storyboard: storyboard(skeleton),
+          activities, activityResource: 'mathlesson://activities',
+          message: '尚未写入课题库。按教师意图核对分镜并补全教案和课件，页数由任务决定。优先修复数学矛盾，必要时再追问。校验后用 lesson_save 保存。',
           skeleton,
         };
       }
@@ -322,12 +380,15 @@ export class MathLessonMcpRuntime {
           topicId: res.topicId,
           version: res.version,
           isDraft: res.isDraft,
+          draftUpdatedAt: res.draftUpdatedAt, baseVersion: res.baseVersion ?? res.version,
+          storyboard: storyboard(res.lesson),
           lesson: res.lesson,
         };
       }
 
       case 'lesson_validate': {
-        return validateLesson(a.lesson);
+        const check = validateLesson(a.lesson);
+        return { ...check, ...(check.ok ? { storyboard: storyboard(normalizeLesson(a.lesson)) } : {}) };
       }
 
       case 'lesson_save': {
@@ -340,6 +401,8 @@ export class MathLessonMcpRuntime {
           };
         }
         const saved = this.store.saveVersion(a.topicId || null, a.lesson, {
+          rejectIfDraft: true,
+          expectedDraftUpdatedAt: a.baseVersion != null ? a.draftUpdatedAt : undefined,
           source: a.source || 'codex-generate',
           actor: 'Codex',
           note: a.note || '保存课程版本',
@@ -364,12 +427,18 @@ export class MathLessonMcpRuntime {
         if (!a.reason || !String(a.reason).trim()) {
           throw new Error('lesson_update 必须填写修改原因 reason');
         }
-        const saved = this.store.updateLesson(a.topicId, a.baseVersion, a.ops, {
-          reason: String(a.reason).trim(),
-          note: a.note || String(a.reason).trim(),
-          actor: 'Codex',
-          source: 'codex-update',
-        });
+        let saved;
+        try {
+          saved = this.store.updateLesson(a.topicId, a.baseVersion, a.ops, {
+            reason: String(a.reason).trim(),
+            note: a.note || String(a.reason).trim(),
+            actor: 'Codex',
+            source: 'codex-update',
+          });
+        } catch (error) {
+          if (error.validation) return { updated: false, validation: error.validation, error: error.message };
+          throw error;
+        }
         const check = validateLesson(saved.lesson);
         await this._notify({ type: 'topic_updated', topicId: saved.topicId, version: saved.version });
         return {
@@ -405,6 +474,7 @@ export class MathLessonMcpRuntime {
         await this._notify({ type: 'topic_updated', topicId: saved.topicId, version: saved.version });
         return {
           restored: true,
+          draftPreserved: saved.draftPreserved,
           topicId: saved.topicId,
           newVersion: saved.version,
           summary: saved.summary,
@@ -421,6 +491,7 @@ export class MathLessonMcpRuntime {
       }
 
       case 'lesson_export': {
+        if (a.audience === 'student' && a.format !== 'html') throw new Error('学生版仅支持 HTML，教案含教师资料。');
         const data = this.store.getLesson(a.topicId, a.version ?? null);
         const exportsDir = this.store.getExportsDir(a.topicId);
         const safeName = data.lesson.topic.replace(/[<>:"/\\|?*]/g, '');
@@ -429,9 +500,9 @@ export class MathLessonMcpRuntime {
           const annotations = this.store.getAnnotations(a.topicId, data.version);
           const html = buildStandaloneSlideHtml(data.lesson, {
             theme: a.theme || this.store.getConfig().theme || 'light',
-            annotations,
+            audience: a.audience, profile: a.profile, annotations,
           });
-          outPath = path.join(exportsDir, `${safeName}-v${data.version}-课件.html`);
+          outPath = path.join(exportsDir, `${safeName}-v${data.version}-${a.audience === 'student' ? '学生版' : '课件'}.html`);
           fs.writeFileSync(outPath, html, 'utf8');
         } else if (a.format === 'docx') {
           const buf = buildLessonDocxBuffer(data.lesson);
@@ -507,6 +578,7 @@ export class MathLessonMcpRuntime {
               prompts: { listChanged: false },
             },
             serverInfo: SERVER_INFO,
+            instructions: '教师主导备课时把原文传给 lesson_start 的 outline，保留意图与顺序。先还原主线、按需提出 0–3 个有理由和建议的问题，不重复问。按原思路直接做时跳过可选讨论。用 cue 保存教师私有提示。',
           });
         }
         case 'ping':
@@ -541,6 +613,12 @@ export class MathLessonMcpRuntime {
                 description: '高中数学教案与互动课件完整 JSON Schema 说明',
               },
               {
+                uri: 'mathlesson://activities',
+                name: 'Classroom activities',
+                mimeType: 'application/json',
+                description: '可独立插入的手绘反例、抛物线、弦长、空间截面和概率试验。',
+              },
+              {
                 uri: 'mathlesson://topics',
                 name: 'Local Topics Index',
                 mimeType: 'application/json',
@@ -555,6 +633,10 @@ export class MathLessonMcpRuntime {
               ? fs.readFileSync(SCHEMA_DOC_PATH, 'utf8')
               : '# Schema Reference\n请查阅 skills/math-lesson/references/schema.md';
             return ok({ contents: [{ uri, mimeType: 'text/markdown', text }] });
+          }
+          if (uri === 'mathlesson://activities') {
+            const slides = activities.map(a=>createActivity(a.key));
+            return ok({ contents: [{ uri, mimeType:'application/json', text:JSON.stringify(slides) }] });
           }
           if (uri === 'mathlesson://topics') {
             return ok({
@@ -576,7 +658,7 @@ export class MathLessonMcpRuntime {
                   role: 'user',
                   content: {
                     type: 'text',
-                    text: `请为高中数学课题《${pArgs.topic || ''}》编写人教A版（2024）规范教学设计与互动课件。补充要求：${pArgs.notes || '45分钟新授课，注重直观探究与即时练习'}。请严格依次调用 lesson_start → lesson_validate（直至零错误）→ lesson_save → open_studio。`,
+                    text: `请为高中数学课题《${pArgs.topic || ''}》编写人教A版（2024）规范教学设计与互动课件。补充要求：${pArgs.notes || '45分钟新授课，注重直观探究与即时练习'}。教师思路：${pArgs.outline || '未指定'}。请按 math-lesson 技能调用 lesson_start，传入原文，先还原主线并只在必要时提出 1–3 个有理由与建议的问题。依照教师决定设计逐页分镜和教案，验证后新课用 lesson_save、旧课按 ID 用 lesson_update，最后 open_studio。`,
                   },
                 },
               ],

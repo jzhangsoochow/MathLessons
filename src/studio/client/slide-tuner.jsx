@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { ArrowDown, ArrowUp, RotateCcw, SlidersHorizontal, Type } from "lucide-react"
-import { Button, Glass, Input, Slider } from "glisse"
+import { Button, Checkbox, Glass, Input, Select, Slider } from "glisse"
+import { TeachingFields } from "./teaching-panel"
 import { GlassSegments } from "./glass-list"
 import { Textarea } from "@/components/ui/textarea"
 
@@ -13,12 +14,31 @@ const DENSITY_OPTIONS = [
 const DEFAULT_SPLIT = {
   title: 54,
   concept: 48,
-  graph: 56,
+  graph: 59,
   steps: 44,
   summary: 57,
 }
 
 const linesToArray = (value) => value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean)
+
+// Preserve the meaning of checked answers when the teacher inserts, removes
+// or reorders options. A deleted correct answer must be explicitly replaced.
+function revisedOptions(item, text) {
+  const options = linesToArray(text)
+  const old = item.options || []
+  const indices = options.map(name=>old.indexOf(name))
+  const remaining = old.map((_,i)=>i).filter(i=>!indices.includes(i))
+  const unmatched = indices.filter(i=>i === -1).length
+  if (remaining.length === unmatched) {
+    indices.forEach((i,j)=>{ if (i === -1) indices[j] = remaining.shift() })
+  }
+  const chosen = item.kind === "multi" ? item.answer || [] : [item.answer]
+  const answers = indices.flatMap((n,i)=>n >= 0 && chosen.includes(n) ? [i] : [])
+  return {
+    ...item, options, answer:item.kind === "multi" ? answers : answers[0] ?? null,
+    ...(item.feedback ? {feedback:indices.map(i=>item.feedback[i] || "")} : {}),
+  }
+}
 
 function SliderField({ label, value, min, max, step, unit = "%", display, onChange }) {
   return (
@@ -52,14 +72,14 @@ function SlideContentFields({ slide, onPatch }) {
         <label className="field">
           <span>核心素养<small>每行一项</small></span>
           <Textarea
-            value={(slide.literacy || []).join("\n")}
+            defaultValue={(slide.literacy || []).join("\n")}
             onChange={(e) => onPatch({ literacy: linesToArray(e.target.value) })}
           />
         </label>
         <label className="field">
           <span>学习目标<small>每行一条</small></span>
           <Textarea
-            value={(slide.objectives || []).join("\n")}
+            defaultValue={(slide.objectives || []).join("\n")}
             onChange={(e) => onPatch({ objectives: linesToArray(e.target.value) })}
           />
         </label>
@@ -77,7 +97,7 @@ function SlideContentFields({ slide, onPatch }) {
         <label className="field">
           <span>核心要点<small>每行一条</small></span>
           <Textarea
-            value={(slide.points || []).join("\n")}
+            defaultValue={(slide.points || []).join("\n")}
             onChange={(e) => onPatch({ points: linesToArray(e.target.value) })}
           />
         </label>
@@ -121,7 +141,7 @@ function SlideContentFields({ slide, onPatch }) {
     )
   }
 
-  if (type === "graph") {
+  if (type === "graph" || type === "lab") {
     const graph = slide.graph || {}
     const view = graph.view || { xmin: -6, xmax: 6, ymin: -4, ymax: 4 }
     const updateView = (key, raw) => {
@@ -135,19 +155,31 @@ function SlideContentFields({ slide, onPatch }) {
           <span>探究任务</span>
           <Textarea value={slide.task || ""} onChange={(e) => onPatch({ task: e.target.value })} />
         </label>
-        <label className="field">
+        {type === "lab" ? (
+          slide.lab.kind === "section"
+            ? <SliderField label="截面初始位置" value={slide.lab.level ?? 1.5} min={0.05} max={2.95} step={0.05} unit="" onChange={level=>onPatch({lab:{...slide.lab,level}})} />
+            : <SliderField label="初始命中概率" value={Math.round((slide.lab.p ?? .5)*100)} min={0} max={100} step={1} onChange={v=>onPatch({lab:{...slide.lab,p:v/100}})} />
+        ) : <>
+        {!graph.sine && <label className="field">
           <span>动态公式模板<small>用 {"{参数名}"} 占位</small></span>
           <Input
             value={graph.display || ""}
             onValueChange={(value) => onPatch({ graph: { ...graph, display: value } })}
           />
-        </label>
+        </label>}
         <div className="tuner-view-grid">
           <label className="field"><span>x 最小</span><Input type="number" step="0.5" value={String(view.xmin ?? -6)} onValueChange={(value) => updateView("xmin", value)} /></label>
           <label className="field"><span>x 最大</span><Input type="number" step="0.5" value={String(view.xmax ?? 6)} onValueChange={(value) => updateView("xmax", value)} /></label>
           <label className="field"><span>y 最小</span><Input type="number" step="0.5" value={String(view.ymin ?? -4)} onValueChange={(value) => updateView("ymin", value)} /></label>
           <label className="field"><span>y 最大</span><Input type="number" step="0.5" value={String(view.ymax ?? 4)} onValueChange={(value) => updateView("ymax", value)} /></label>
         </div>
+        {graph.presets?.length > 0 && <details className="teaching-details">
+          <summary>实验情形 · {graph.presets.length}</summary>
+          {graph.presets.map((preset,i)=><label className="field" key={i}><span>情形 {i+1}</span>
+            <Input value={preset.label} onValueChange={label=>onPatch({graph:{...graph,presets:graph.presets.map((r,j)=>i===j?{...r,label}:r)}})} />
+          </label>)}
+        </details>}
+        </>}
         {(slide.observe || []).map((obs, idx) => (
           <div className="tuner-subcard" key={idx}>
             <span className="tuner-subcard-title">观察引导 {idx + 1}</span>
@@ -184,6 +216,7 @@ function SlideContentFields({ slide, onPatch }) {
           <span>典型例题</span>
           <Textarea value={slide.problem || ""} onChange={(e) => onPatch({ problem: e.target.value })} />
         </label>
+        <SliderField label="初始展示步数" value={slide.startAt || 0} min={0} max={slide.steps.length} step={1} unit=" 步" onChange={startAt=>onPatch({startAt})} />
         {(slide.steps || []).map((st, idx) => (
           <div className="tuner-subcard" key={idx}>
             <span className="tuner-subcard-title">步骤 {idx + 1}</span>
@@ -219,6 +252,7 @@ function SlideContentFields({ slide, onPatch }) {
                 }}
               />
             </label>
+            <StepPrompts step={st} update={patch=>onPatch({steps:slide.steps.map((item,i)=>i===idx?{...item,...patch}:item)})}/>
           </div>
         ))}
       </>
@@ -231,7 +265,7 @@ function SlideContentFields({ slide, onPatch }) {
         <label className="field">
           <span>表头<small>用 | 分隔各列</small></span>
           <Input
-            value={(slide.headers || []).join(" | ")}
+            defaultValue={(slide.headers || []).join(" | ")}
             onValueChange={(value) => onPatch({ headers: value.split("|").map((c) => c.trim()) })}
           />
         </label>
@@ -239,7 +273,7 @@ function SlideContentFields({ slide, onPatch }) {
           <label className="field" key={ri}>
             <span>第 {ri + 1} 行<small>用 | 分隔各列</small></span>
             <Textarea
-              value={(Array.isArray(row) ? row : []).join(" | ")}
+              defaultValue={(Array.isArray(row) ? row : []).join(" | ")}
               onChange={(e) => {
                 const nextRows = (slide.rows || []).map((r, i) =>
                   i === ri ? e.target.value.split("|").map((c) => c.trim()) : r
@@ -256,6 +290,10 @@ function SlideContentFields({ slide, onPatch }) {
   if (type === "quiz") {
     return (
       <>
+        <label className="field">
+          <span>练习模式</span>
+          <Select items={[{value:"default",label:"跟随放映版式"},{value:"prompt",label:"课堂提问"},{value:"quick",label:"快速检测"},{value:"review",label:"深度讲评"}]} value={slide.mode || "default"} onValueChange={mode=>onPatch({mode:mode === "default" ? undefined : mode})} />
+        </label>
         {(slide.questions || []).map((q, qi) => (
           <div className="tuner-subcard" key={q.id || qi}>
             <span className="tuner-subcard-title">第 {qi + 1} 题</span>
@@ -273,16 +311,17 @@ function SlideContentFields({ slide, onPatch }) {
               <label className="field">
                 <span>选项<small>每行一项</small></span>
                 <Textarea
-                  value={(q.options || []).join("\n")}
+                  defaultValue={(q.options || []).join("\n")}
                   onChange={(e) => {
                     const next = (slide.questions || []).map((item, i) =>
-                      i === qi ? { ...item, options: linesToArray(e.target.value) } : item
+                      i === qi ? revisedOptions(item,e.target.value) : item
                     )
                     onPatch({ questions: next })
                   }}
                 />
               </label>
             )}
+            <QuestionFields q={q} update={patch=>onPatch({questions:slide.questions.map((item,i)=>i===qi?{...item,...patch}:item)})} />
             <label className="field">
               <span>解析</span>
               <Textarea
@@ -306,6 +345,15 @@ function SlideContentFields({ slide, onPatch }) {
           <span>中心主题</span>
           <Input value={slide.center || ""} onValueChange={(value) => onPatch({ center: value })} />
         </label>
+        <label className="teaching-check">
+          <Checkbox checked={!!slide.exit} onCheckedChange={checked=>onPatch({exit:checked?{q:"",a:"",seconds:60}:undefined})} />
+          布置作业前展示离堂题
+        </label>
+        {slide.exit && <>
+          <label className="field"><span>离堂题</span><Textarea value={slide.exit.q} onChange={e=>onPatch({exit:{...slide.exit,q:e.target.value}})} /></label>
+          <label className="field"><span>参考答案</span><Textarea value={slide.exit.a} onChange={e=>onPatch({exit:{...slide.exit,a:e.target.value}})} /></label>
+          <SliderField label="独立思考时间" min={15} max={300} step={15} value={slide.exit.seconds || 60} unit=" 秒" onChange={seconds=>onPatch({exit:{...slide.exit,seconds}})} />
+        </>}
         {(slide.branches || []).map((b, bi) => (
           <div className="tuner-subcard" key={bi}>
             <span className="tuner-subcard-title">知识分支 {bi + 1}</span>
@@ -322,7 +370,7 @@ function SlideContentFields({ slide, onPatch }) {
             <label className="field">
               <span>要点<small>每行一条</small></span>
               <Textarea
-                value={(b.items || []).join("\n")}
+                defaultValue={(b.items || []).join("\n")}
                 onChange={(e) => {
                   const next = (slide.branches || []).map((item, i) =>
                     i === bi ? { ...item, items: linesToArray(e.target.value) } : item
@@ -372,7 +420,45 @@ function SlideContentFields({ slide, onPatch }) {
   return null
 }
 
-export function SlideTuner({ slide, page, total, disabled, onPatch, onMove }) {
+function StepPrompts({step,update}) {
+  return <>
+    <label className="field"><span>展示前追问</span><Textarea value={step.prompt || ""} onChange={e=>update({prompt:e.target.value})} /></label>
+    <label className="teaching-check"><Checkbox checked={!!step.blank} onCheckedChange={blank=>update({blank, prompt:blank && !step.prompt ? "这一步应如何推导？" : step.prompt})} />预留填空</label>
+    <label className="teaching-check"><Checkbox checked={!!step.pause} onCheckedChange={pause=>update({pause})} />回放在本步前暂停</label>
+    <label className="field"><span>常见错误</span><Textarea value={step.mistake || ""} onChange={e=>update({mistake:e.target.value})} /></label>
+  </>
+}
+
+function QuestionFields({q,update}) {
+  const options = q.kind === "judge" ? ["正确","错误"] : q.options || []
+  const feedback = options.map((_,i)=>q.feedback?.[i] || "")
+  return <>
+    <details className="teaching-details">
+      <summary>正确答案与选项反馈</summary>
+      {(q.answer == null || (q.kind === "multi" && !q.answer.length)) && <p role="alert">请重新标记正确答案。</p>}
+      {options.map((name,i)=>{
+        const option = q.kind === "judge" ? name : String.fromCharCode(65+i)
+        const multi = q.kind === "multi"
+        const chosen = multi ? (q.answer || []).includes(i) : q.kind === "judge" ? q.answer === (i===0) : q.answer === i
+        const change = v=>{
+          if (!multi && !v) return
+          const answer = multi ? (v ? [...q.answer,i].sort((a,b)=>a-b) : q.answer.filter(n=>n!==i)) : q.kind === "judge" ? i===0 : i
+          update({answer})
+        }
+        return <div key={i}>
+          <label className="teaching-check">
+            <Checkbox checked={chosen} onCheckedChange={change} />将“{option}”设为正确答案
+          </label>
+          <Textarea aria-label={option+" 的反馈"} placeholder={"选择“"+option+"”时的反馈"} value={feedback[i]}
+            onChange={e=>update({feedback:feedback.map((s,j)=>j===i?e.target.value:s)})} />
+        </div>
+      })}
+      <label className="field"><span>讲评提示</span><Textarea value={q.hint || ""} onChange={e=>update({hint:e.target.value})} /></label>
+    </details>
+  </>
+}
+
+export function SlideTuner({ slide, page, total, disabled, onPatch, onMove, ...teaching }) {
   const [tab, setTab] = useState("layout")
   if (!slide) return null
 
@@ -394,7 +480,7 @@ export function SlideTuner({ slide, page, total, disabled, onPatch, onMove }) {
   return (
     <Glass className="slide-tuner" variant="regular" role="complementary" aria-label="课件微调面板">
       <div className="tuner-head">
-        <h2>微调第 {page + 1} 页</h2>
+        <h2>第 {page + 1} 页</h2>
         <GlassSegments
           className="tuner-tabs"
           size="sm"
@@ -402,13 +488,14 @@ export function SlideTuner({ slide, page, total, disabled, onPatch, onMove }) {
           items={[
             { value: "layout", label: <><SlidersHorizontal aria-hidden="true" />版式</> },
             { value: "content", label: <><Type aria-hidden="true" />内容</> },
+            { value: "teaching", label: "授课" },
           ]}
           value={tab}
           onValueChange={setTab}
         />
       </div>
 
-      <fieldset className="tuner-body" disabled={disabled}>
+      <fieldset className="tuner-body" key={slide.id} disabled={disabled}>
         <label className="field">
           <span>本页标题</span>
           <Input value={slide.title || ""} onValueChange={(value) => onPatch({ title: value })} />
@@ -418,7 +505,9 @@ export function SlideTuner({ slide, page, total, disabled, onPatch, onMove }) {
           <Input value={slide.section || ""} onValueChange={(value) => onPatch({ section: value })} />
         </label>
 
-        {tab === "layout" ? (
+        {tab === "teaching" ? (
+          <TeachingFields {...teaching} slide={slide} onPatch={onPatch} />
+        ) : tab === "layout" ? (
           <>
             <div className="tuner-divider" />
             <SliderField
@@ -480,7 +569,7 @@ export function SlideTuner({ slide, page, total, disabled, onPatch, onMove }) {
         )}
 
         <p className="tuner-footnote">
-          支持 <code>$公式$</code> 与 <code>**高亮**</code>，微调自动存为草稿并在导出 HTML 中生效。
+          支持 <code>$公式$</code> 与 <code>**高亮**</code>，微调自动保存为草稿。保存版本后再导出课件。
         </p>
       </fieldset>
     </Glass>

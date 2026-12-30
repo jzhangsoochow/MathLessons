@@ -3,7 +3,10 @@
  * and semantic patch engine (ID-based so LLMs never suffer index-shift bugs).
  */
 
+import { normalizePlanning, distributeMinutes } from './teaching.mjs';
+
 export const DEFAULT_TEXTBOOK = '人教A版（2024）';
+export const PROFILES = ['daily', 'showcase', 'practice'];
 export const DEFAULT_DURATION = 45;
 export const SLIDE_TYPES = Object.freeze([
   'title',
@@ -13,6 +16,7 @@ export const SLIDE_TYPES = Object.freeze([
   'quiz',
   'table',
   'summary',
+  'lab',
 ]);
 
 export const CORE_LITERACIES = Object.freeze([
@@ -110,7 +114,7 @@ export function normalizeLesson(raw) {
       slideIds = slideNums
         .map((n) => slides[n - 1]?.id)
         .filter(Boolean);
-    } else if (slideIds.length && !slideNums.length) {
+    } else if (slideIds.length) {
       slideNums = slideIds
         .map((sid) => slides.findIndex((s) => s.id === sid) + 1)
         .filter((n) => n >= 1);
@@ -118,6 +122,7 @@ export function normalizeLesson(raw) {
 
     return {
       id,
+      ...(item.sourceId ? { sourceId: String(item.sourceId) } : {}),
       stage: String(item.stage || '').trim(),
       minutes: Number.isFinite(Number(item.minutes)) ? Number(item.minutes) : 0,
       teacher: String(item.teacher || ''),
@@ -147,6 +152,8 @@ export function normalizeLesson(raw) {
       : DEFAULT_DURATION,
     variant: String(src.variant || '').trim(),
     notes: String(src.notes || '').trim(),
+    profile: PROFILES.includes(src.profile) ? src.profile : 'daily',
+    ...(src.planning && typeof src.planning === 'object' ? { planning: normalizePlanning(src.planning) } : {}),
     design: {
       textbook: String(designSrc.textbook || ''),
       students: String(designSrc.students || ''),
@@ -173,14 +180,11 @@ export function createLessonSkeleton({
   type = '新授课',
   duration = DEFAULT_DURATION,
   notes = '',
+  variant = '',
+  profile = 'daily',
 } = {}) {
   const mins = Number(duration) || DEFAULT_DURATION;
-  const p1 = Math.max(4, Math.round(mins * 0.11));
-  const p2 = Math.max(8, Math.round(mins * 0.25));
-  const p3 = Math.max(6, Math.round(mins * 0.18));
-  const p4 = Math.max(8, Math.round(mins * 0.22));
-  const p5 = Math.max(5, Math.round(mins * 0.15));
-  const p6 = Math.max(3, mins - p1 - p2 - p3 - p4 - p5);
+  const [p1, p2, p3, p4, p5, p6] = distributeMinutes([11, 25, 18, 22, 15, 9], mins);
 
   return normalizeLesson({
     topic: topic || '新课题',
@@ -190,6 +194,8 @@ export function createLessonSkeleton({
     type,
     duration: mins,
     notes,
+    variant,
+    profile,
     design: {
       textbook: `（待补充）分析《${topic}》在${textbook}${grade}中的地位与前后知识联系。`,
       students: '（待补充）分析学生已有认知基础、思维障碍与易错点。',
@@ -376,13 +382,21 @@ export function applySemanticOps(lessonInput, ops, { actor = 'Codex', reason = '
     }
     switch (item.op) {
       case 'set_meta': {
-        const allowed = ['topic', 'textbook', 'grade', 'chapter', 'type', 'duration', 'variant', 'notes'];
+        const allowed = ['topic', 'textbook', 'grade', 'chapter', 'type', 'duration', 'variant', 'notes', 'profile'];
+        if (item.field === 'profile' && !PROFILES.includes(item.value)) throw new Error('未知放映版式');
         if (!allowed.includes(item.field)) {
           throw new Error(`不支持修改基本字段 "${item.field}"`);
         }
         const before = lesson[item.field];
         lesson[item.field] = item.field === 'duration' ? Number(item.value) : String(item.value ?? '');
         record(`meta.${item.field}`, `基本信息 › ${item.field}`, 'replace', before, lesson[item.field]);
+        break;
+      }
+
+      case 'set_planning': {
+        const before = lesson.planning;
+        lesson.planning = normalizePlanning({ ...before, ...item.value });
+        record('meta.planning', '教师主线与备课决定', 'replace', before, lesson.planning);
         break;
       }
 
@@ -410,6 +424,8 @@ export function applySemanticOps(lessonInput, ops, { actor = 'Codex', reason = '
         if (idx >= 0) {
           const before = clone(lesson.design.process[idx]);
           lesson.design.process[idx] = { ...before, ...data, id: before.id };
+          if ('slides' in data && !('slideIds' in data)) lesson.design.process[idx].slideIds = [];
+          if ('slideIds' in data && !('slides' in data)) lesson.design.process[idx].slides = [];
           record(
             `design.process.${before.id}`,
             `教学过程 › ${lesson.design.process[idx].stage || before.id}`,
@@ -422,6 +438,7 @@ export function applySemanticOps(lessonInput, ops, { actor = 'Codex', reason = '
           const newId = targetId && !used.has(targetId) ? targetId : nextId('p', used);
           const created = {
             id: newId,
+            ...(data.sourceId ? { sourceId: data.sourceId } : {}),
             stage: data.stage || '新环节',
             minutes: Number(data.minutes) || 5,
             teacher: data.teacher || '',
@@ -452,7 +469,7 @@ export function applySemanticOps(lessonInput, ops, { actor = 'Codex', reason = '
       case 'reorder_process': {
         const ids = Array.isArray(item.ids) ? item.ids : [];
         const byId = new Map(lesson.design.process.map((p) => [p.id, p]));
-        if (ids.length !== lesson.design.process.length || ids.some((id) => !byId.has(id))) {
+        if (ids.length !== lesson.design.process.length || new Set(ids).size !== ids.length || ids.some((id) => !byId.has(id))) {
           throw new Error('reorder_process 的 ids 必须与现有环节一一对应');
         }
         const before = lesson.design.process.map((p) => p.id);
@@ -534,7 +551,7 @@ export function applySemanticOps(lessonInput, ops, { actor = 'Codex', reason = '
       case 'reorder_slides': {
         const ids = Array.isArray(item.ids) ? item.ids : [];
         const byId = new Map(lesson.slides.map((s) => [s.id, s]));
-        if (ids.length !== lesson.slides.length || ids.some((id) => !byId.has(id))) {
+        if (ids.length !== lesson.slides.length || new Set(ids).size !== ids.length || ids.some((id) => !byId.has(id))) {
           throw new Error('reorder_slides 的 ids 必须与现有课件页一一对应');
         }
         const before = lesson.slides.map((s) => s.id);

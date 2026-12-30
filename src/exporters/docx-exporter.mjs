@@ -5,6 +5,7 @@
  */
 
 import zlib from 'node:zlib';
+import { teachingAppendix } from './classroom-materials.mjs';
 
 /* -------------------- Minimal Standard ZIP Writer (CRC32 + Deflate) -------------------- */
 const CRC_TABLE = (() => {
@@ -364,6 +365,15 @@ export function buildLessonDocxBuffer(lesson) {
 
   body.push(wHeading('九、教学反思（预设）'));
   body.push(wPara(richToWordContent(d.reflection || '', { size: 21 })));
+
+  const appendix = teachingAppendix(lesson);
+  if (appendix.length) body.push(wHeading('附录　逐页授课提示'));
+  for (const row of appendix) {
+    body.push(wPara(richToWordContent(row.title, {bold:true,size:23,color:'20477E'}), {spaceBefore:180}));
+    for (const [label,text] of row.entries) {
+      body.push(wPara(wTextRun(label + '　', {bold:true, size:21}) + richToWordContent(text, {size:21})));
+    }
+  }
 
   const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math">

@@ -3,14 +3,14 @@
  * Zero external runtime dependencies; automatically embeds vendor/katex/ (.woff2 only) when present.
  */
 
+import { studentCopy, teachingAppendix } from './classroom-materials.mjs';
+import { playerScript, playerStyles } from '../player/bundle.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '../..');
-const PLAYER_CSS_PATH = path.join(REPO_ROOT, 'src/player/player.css');
-const PLAYER_JS_PATH = path.join(REPO_ROOT, 'src/player/player.js');
 const VENDOR_KATEX_DIR = path.join(REPO_ROOT, 'vendor/katex');
 
 function escHtml(s) {
@@ -55,11 +55,11 @@ function loadVendoredKatex() {
 
 export function buildStandaloneSlideHtml(
   lesson,
-  { theme = 'light', palette = 'obsidian', accent = 'auto', anim = true, annotations = {} } = {}
+  { theme = 'light', palette = 'obsidian', accent = 'auto', anim = true, annotations = {}, audience = 'teacher', profile, embedKatex = true } = {}
 ) {
-  const playerCss = fs.readFileSync(PLAYER_CSS_PATH, 'utf8');
-  const playerJs = fs.readFileSync(PLAYER_JS_PATH, 'utf8');
-  const katex = loadVendoredKatex();
+  const playerCss = playerStyles();
+  const playerJs = playerScript();
+  const katex = embedKatex ? loadVendoredKatex() : null;
 
   const resolvedTheme = theme === 'dark' ? 'dark' : 'light';
   const resolvedPalette = palette === 'warm' ? 'warm' : 'obsidian';
@@ -67,7 +67,10 @@ export function buildStandaloneSlideHtml(
   const pageBg = resolvedTheme === 'dark'
     ? (resolvedPalette === 'warm' ? '#141413' : '#0b0b0e')
     : (resolvedPalette === 'warm' ? '#f6f4ee' : '#f4f7fb');
-  const payload = { lesson, theme: resolvedTheme, palette: resolvedPalette, accent: resolvedAccent, anim, annotations };
+  const student = audience === 'student';
+  const projected = student ? studentCopy(lesson) : lesson;
+  const payload = { lesson: projected, theme: resolvedTheme, palette: resolvedPalette, accent: resolvedAccent,
+    anim, profile: profile || lesson.profile, annotations: student ? {} : annotations, student };
 
   return `<!DOCTYPE html>
 <html lang="zh-CN">
@@ -100,6 +103,8 @@ ${katex ? `<script>${katex.js}</script>` : ''}
     accent: data.accent,
     anim: data.anim,
     annotations: data.annotations,
+    student: data.student,
+    profile: data.profile,
     offline: true,
     captureKeys: true
   });
@@ -111,7 +116,8 @@ ${katex ? `<script>${katex.js}</script>` : ''}
 }
 
 export function buildPrintableLessonHtml(lesson) {
-  const playerJs = fs.readFileSync(PLAYER_JS_PATH, 'utf8');
+  const appendix = teachingAppendix(lesson);
+  const playerJs = playerScript();
   const katex = loadVendoredKatex();
   const d = lesson.design || {};
   const totalMin = (d.process || []).reduce((s, p) => s + (Number(p.minutes) || 0), 0);
@@ -180,7 +186,7 @@ ${katex ? `<style>${katex.css}</style>` : ''}
 </head>
 <body>
 <div class="toolbar">
-  <button onclick="window.print()">🖨 打印 / 另存为 PDF</button>
+  <button onclick="window.print()">打印 / 另存为 PDF</button>
 </div>
 <article class="page" id="doc">
   <h1>${escHtml(lesson.topic)} · 教学设计</h1>
@@ -252,6 +258,11 @@ ${katex ? `<style>${katex.css}</style>` : ''}
 
   <h2>九、教学反思（预设）</h2>
   <p data-rich>${escHtml(d.reflection || '')}</p>
+  ${appendix.length ? '<h2>附录　逐页授课提示</h2>' : ''}
+  ${appendix.map(row=>`<section style="break-inside:avoid">
+    <h3 data-rich>${escHtml(row.title)}</h3>
+    ${row.entries.map(([label,body])=>`<p><strong>${escHtml(label)}　</strong><span data-rich>${escHtml(body)}</span></p>`).join('')}
+  </section>`).join('')}
 </article>
 ${katex ? `<script>${katex.js}</script>` : ''}
 <script>${playerJs}</script>

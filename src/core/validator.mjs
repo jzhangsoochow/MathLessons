@@ -6,11 +6,13 @@
  *  3. Math expressions compilation & sampling within graph view
  *  4. LaTeX delimiter & brace balance
  *  5. Animation duration compliance (300–800 ms)
- *  6. Slide content density / layout fill-rate estimation (flagging sparse or overflow slides)
+ *  6. Task visibility, approximate length, interaction settings and teaching intent
  */
 
+import { reviewGraph, reviewInteraction } from './classroom-checks.mjs';
+import { reviewTeaching } from './teaching.mjs';
 import { tryCompileExpr } from './expr.mjs';
-import { normalizeLesson, SLIDE_TYPES } from './schema.mjs';
+import { normalizeLesson, SLIDE_TYPES, PROFILES } from './schema.mjs';
 
 function checkLatex(text, path, issues) {
   if (typeof text !== 'string' || !text.includes('$')) return;
@@ -68,6 +70,7 @@ function validateGraph(graph, slidePath, issues) {
     issues.errors.push({ path: `${slidePath}.graph`, message: '缺少 graph 配置对象' });
     return;
   }
+  for (const key of ['params','curves','readouts']) if (graph[key] != null && (!Array.isArray(graph[key]) || graph[key].some(v=>!v || typeof v !== 'object'))) return;
   const view = graph.view || { xmin: -6, xmax: 6, ymin: -4, ymax: 4 };
   if (!(Number.isFinite(view.xmin) && Number.isFinite(view.xmax) && view.xmax > view.xmin)) {
     issues.errors.push({ path: `${slidePath}.graph.view`, message: '坐标系 x 轴范围无效（需 xmax > xmin）' });
@@ -127,7 +130,11 @@ function validateGraph(graph, slidePath, issues) {
       if (compiled.ok && Number.isFinite(view.xmin) && Number.isFinite(view.xmax)) {
         let lo = view.xmin;
         let hi = view.xmax;
-        if (Array.isArray(c.domain) && c.domain.length === 2) {
+        if (c.domain != null && (!Array.isArray(c.domain) || c.domain.length !== 2)) {
+          issues.errors.push({ path: cPath + '.domain', message: '函数图象的 domain 需要两个端点' });
+          return;
+        }
+        if (Array.isArray(c.domain)) {
           const d0 = checkExprField(c.domain[0], `${cPath}.domain[0]`, paramNames);
           const d1 = checkExprField(c.domain[1], `${cPath}.domain[1]`, paramNames);
           if (d0.ok) lo = Math.max(lo, d0.fn(baseScope));
@@ -161,6 +168,10 @@ function validateGraph(graph, slidePath, issues) {
       if (cx.ok && cy.ok && tmin.ok && tmax.ok) {
         const lo = tmin.fn(baseScope);
         const hi = tmax.fn(baseScope);
+        if (!Number.isFinite(lo) || !Number.isFinite(hi) || lo === hi) {
+          issues.errors.push({ path: cPath, message: '参数曲线的 tmin 与 tmax 应为不同的有限值' });
+          return;
+        }
         let valid = 0;
         for (let k = 0; k <= 40; k++) {
           const t = lo + ((hi - lo) * k) / 40;
@@ -177,7 +188,7 @@ function validateGraph(graph, slidePath, issues) {
       const compiled = checkExprField(c.expr, `${cPath}.expr`, allowed);
       const nmin = Number.isInteger(c.nmin) ? c.nmin : 1;
       const nmax = Number.isInteger(c.nmax) ? c.nmax : 10;
-      if (compiled.ok) {
+      if (compiled.ok && Number.isSafeInteger(nmin) && Number.isSafeInteger(nmax) && nmax-nmin <= 10000) {
         let valid = 0;
         for (let n = nmin; n <= nmax; n++) {
           if (Number.isFinite(compiled.fn({ ...baseScope, n }))) valid++;
@@ -212,17 +223,18 @@ function validateGraph(graph, slidePath, issues) {
 
 function estimateSlideDensity(slide) {
   const strings = [];
-  collectStrings(slide, 's', strings);
+  const { cue, teacherNotes, notes, ...shown } = slide;
+  collectStrings(shown, 's', strings);
   const chars = strings.reduce((acc, [, s]) => acc + s.length, 0);
 
-  // Structural base fill factor (CSS grid stretches cards to fill >= 80%, this measures content adequacy)
+  // A short prompt or deliberate blank is meaningful. Character counts are
+  // heuristics only. Actual overflow is checked in the rendered player.
   switch (slide.type) {
     case 'title': {
       const objCount = Array.isArray(slide.objectives) ? slide.objectives.length : 0;
       return {
         chars,
-        estFillPct: Math.min(94, 72 + objCount * 7),
-        sparse: objCount < 2,
+        sparse: !slide.title && !objCount,
         overflow: chars > 520,
       };
     }
@@ -235,8 +247,7 @@ function estimateSlideDensity(slide) {
         (slide.lead ? 1 : 0);
       return {
         chars,
-        estFillPct: Math.min(94, 65 + blocks * 7),
-        sparse: blocks < 2 || chars < 45,
+        sparse: !blocks,
         overflow: chars > 620,
       };
     }
@@ -247,7 +258,6 @@ function estimateSlideDensity(slide) {
         Boolean(slide.graph?.drawMode);
       return {
         chars,
-        estFillPct: hasControls ? 90 : 82,
         sparse: !hasControls && chars < 25,
         overflow: chars > 550,
       };
@@ -256,8 +266,7 @@ function estimateSlideDensity(slide) {
       const count = Array.isArray(slide.steps) ? slide.steps.length : 0;
       return {
         chars,
-        estFillPct: Math.min(93, 74 + Math.min(count, 6) * 3),
-        sparse: count < 2,
+        sparse: !count && !slide.problem,
         overflow: count > 7 || chars > 780,
       };
     }
@@ -265,17 +274,15 @@ function estimateSlideDensity(slide) {
       const qCount = Array.isArray(slide.questions) ? slide.questions.length : 0;
       return {
         chars,
-        estFillPct: qCount >= 2 ? 90 : 84,
         sparse: qCount === 0,
-        overflow: qCount > 4 || chars > 850,
+        overflow: Array.isArray(slide.questions) && slide.questions.some(({graph, ...question}) => JSON.stringify(question).length > 850),
       };
     }
     case 'table': {
       const rows = Array.isArray(slide.rows) ? slide.rows.length : 0;
       return {
         chars,
-        estFillPct: Math.min(92, 72 + Math.min(rows, 6) * 4),
-        sparse: rows < 2,
+        sparse: !rows,
         overflow: rows > 7 || chars > 720,
       };
     }
@@ -284,13 +291,14 @@ function estimateSlideDensity(slide) {
       const hw = Array.isArray(slide.homework) ? slide.homework.length : 0;
       return {
         chars,
-        estFillPct: Math.min(93, 72 + branches * 5 + hw * 3),
-        sparse: branches < 2,
+        sparse: !branches && !hw && !slide.exit,
         overflow: chars > 680,
       };
     }
+    case 'lab':
+      return { chars, sparse: !slide.task, overflow: chars > 520 };
     default:
-      return { chars, estFillPct: 80, sparse: false, overflow: false };
+      return { chars, sparse: false, overflow: false };
   }
 }
 
@@ -301,11 +309,33 @@ export function validateLesson(rawLesson) {
       ok: false,
       errors: [{ path: '$', message: '课程数据必须是一个 JSON 对象' }],
       warnings: [],
-      metrics: { totalMinutes: 0, slideCount: 0, estFillRateBySlide: [] },
+      metrics: { totalMinutes: 0, slideCount: 0, slideContent: [] },
     };
   }
 
   const lesson = normalizeLesson(rawLesson);
+  reviewTeaching(lesson, issues);
+  const groups = [['slides',rawLesson.slides], ['design.process',rawLesson.design?.process], ['planning.flow',rawLesson.planning?.flow]];
+  if (Array.isArray(rawLesson.slides)) rawLesson.slides.forEach((s,i)=>{
+    if (s?.type === 'quiz') groups.push(['slides['+i+'].questions',s.questions]);
+  });
+  for (const [key, items] of groups) {
+    if (!Array.isArray(items)) continue;
+    const ids = items.map(s => String(s?.id || '').trim()).filter(Boolean);
+    if (ids.length !== new Set(ids).size) issues.errors.push({ path:key, message:'稳定 ID 重复，可能导致内容关联错误' });
+  }
+  if (rawLesson.duration != null && !(Number.isFinite(Number(rawLesson.duration)) && Number(rawLesson.duration)>0)) {
+    issues.errors.push({path:'duration',message:'课时必须为正数'});
+  }
+  if (rawLesson.planning?.mode && !['auto','collaborative','teacher'].includes(rawLesson.planning.mode)) {
+    issues.errors.push({path:'planning.mode',message:'未知的备课模式'});
+  }
+  if (rawLesson.profile != null && !PROFILES.includes(rawLesson.profile)) {
+    issues.errors.push({path:'profile',message:'未知的课件放映版式'});
+  }
+  if (lesson.slides.some(s=>/（待填|（待替换|（待补充/.test(JSON.stringify(s)))) {
+    issues.warnings.push({path:'slides',message:'尚有课件占位内容，完成制作后再用于正式授课'});
+  }
 
   if (!lesson.topic || lesson.topic === '未命名课题') {
     issues.errors.push({ path: 'topic', message: '缺少课题名称 topic' });
@@ -324,7 +354,7 @@ export function validateLesson(rawLesson) {
   if (!d.process.length) issues.errors.push({ path: 'design.process', message: '教学过程不能为空' });
 
   const totalMinutes = d.process.reduce((sum, st) => sum + (Number(st.minutes) || 0), 0);
-  if (d.process.length && totalMinutes !== lesson.duration) {
+  if (d.process.length && Math.abs(totalMinutes - lesson.duration) > 1e-6) {
     issues.warnings.push({
       path: 'design.process',
       message: `教学过程总时长为 ${totalMinutes} 分钟，与课时 ${lesson.duration} 分钟不一致`,
@@ -357,7 +387,7 @@ export function validateLesson(rawLesson) {
     issues.errors.push({ path: 'slides', message: '课件至少需要包含 1 页' });
   }
 
-  const estFillRateBySlide = [];
+  const slideContent = [];
   lesson.slides.forEach((slide, idx) => {
     const sPath = `slides[${idx}](${slide.id})`;
     if (!SLIDE_TYPES.includes(slide.type)) {
@@ -380,6 +410,16 @@ export function validateLesson(rawLesson) {
       }
     }
 
+    for (const key of ['points','branches','homework','objectives','observe','literacy']) {
+      if (slide[key] != null && (!Array.isArray(slide[key]) || slide[key].some(row=>row==null))) {
+        issues.errors.push({path:sPath+'.'+key, message: key+' 应为有效数组'});
+      }
+    }
+    if (Array.isArray(slide.branches) && slide.branches.some(b=>b?.items != null && !Array.isArray(b.items))) {
+      issues.errors.push({path:sPath+'.branches',message:'知识分支 items 应为数组'});
+    }
+    reviewInteraction(slide, sPath, issues);
+    if (slide.type === 'graph' || (slide.type === 'steps' && slide.graph)) reviewGraph(slide, sPath, issues);
     if (slide.type === 'graph') {
       validateGraph(slide.graph, sPath, issues);
     } else if (slide.type === 'steps') {
@@ -395,6 +435,10 @@ export function validateLesson(rawLesson) {
       } else {
         slide.questions.forEach((q, qi) => {
           const qPath = `${sPath}.questions[${qi}]`;
+          if (q.graph) {
+            reviewGraph({ graph:q.graph, task:q.stem }, qPath, issues);
+            validateGraph(q.graph,qPath,issues);
+          }
           if (!q.stem) issues.errors.push({ path: qPath, message: '题目缺少题干 stem' });
           const kind = q.kind || 'single';
           if (kind === 'judge') {
@@ -424,6 +468,8 @@ export function validateLesson(rawLesson) {
       }
       if (!Array.isArray(slide.rows) || !slide.rows.length) {
         issues.errors.push({ path: `${sPath}.rows`, message: '对比表格页缺少数据行 rows' });
+      } else if (slide.rows.some(r=>!Array.isArray(r) || r.length !== slide.headers?.length)) {
+        issues.errors.push({ path: `${sPath}.rows`, message: '对比表各行的列数须与表头一致' });
       }
     } else if (slide.type === 'summary') {
       if (!Array.isArray(slide.branches) || !slide.branches.length) {
@@ -431,20 +477,20 @@ export function validateLesson(rawLesson) {
       }
     }
 
-    // Density / fill check
+    // Projection content (no estimated percentage of pixels)
     const density = estimateSlideDensity(slide);
-    estFillRateBySlide.push({
+    slideContent.push({
       id: slide.id,
       page: idx + 1,
       title: slide.title,
       chars: density.chars,
-      estFillPct: density.estFillPct,
+      type: slide.type, optional: !!slide.optional,
     });
-    if (density.sparse) {
+    if (density.sparse && !slide.scratchpad && !slide.graph?.drawMode && !slide.allowBlank) {
       issues.warnings.push({
         path: sPath,
-        message: `第 ${idx + 1} 页「${slide.title}」内容偏少（预估填充率 ${density.estFillPct}%）`,
-        suggestion: '建议补充要点/思考题/读数项，避免大块空白',
+        message: `第 ${idx + 1} 页「${slide.title}」缺少可见教学任务`,
+        suggestion: '核对是否为有意的思考留白，可设置 allowBlank',
       });
     }
     if (density.overflow) {
@@ -458,9 +504,12 @@ export function validateLesson(rawLesson) {
 
   // Check LaTeX syntax on all strings
   const allStrings = [];
-  collectStrings(lesson, '$', allStrings);
+  const { planning, notes, ...content } = lesson;
+  collectStrings(content, '$', allStrings);
   for (const [p, str] of allStrings) {
-    checkLatex(str, p, issues);
+    // These fields accept TeX directly, without the prose delimiters.
+    const rawTex = /(?:\.formula|\.graph\.display|\.params\[\d+\]\.tex)$/.test(p);
+    checkLatex(rawTex && !str.includes('$') ? '$$'+str+'$$' : str, p, issues);
   }
 
   return {
@@ -471,7 +520,7 @@ export function validateLesson(rawLesson) {
       totalMinutes,
       duration: lesson.duration,
       slideCount: lesson.slides.length,
-      estFillRateBySlide,
+      slideContent,
     },
   };
 }

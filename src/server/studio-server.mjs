@@ -11,6 +11,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { listBuiltinLessons } from '../core/builtin-lessons.mjs';
+import { playerScript, playerStyles } from '../player/bundle.mjs';
 import { validateLesson } from '../core/validator.mjs';
 import { buildPrintableLessonHtml, buildStandaloneSlideHtml } from '../exporters/html-exporter.mjs';
 import { buildLessonDocxBuffer } from '../exporters/docx-exporter.mjs';
@@ -194,6 +195,13 @@ export function createStudioRequestHandler(store, { authToken, sseClients = new 
         if (pathname === '/studio.css' || pathname === '/studio.js') {
           return serveFile(res, path.join(STUDIO_DIR, pathname.slice(1)));
         }
+        if (pathname === '/player/player.js' || pathname === '/player/player.css') {
+          const js = pathname.endsWith('.js');
+          const buf = Buffer.from(js ? playerScript() : playerStyles());
+          res.writeHead(200, { 'Content-Type': js ? 'text/javascript; charset=utf-8' : 'text/css; charset=utf-8',
+            'Content-Length': buf.length, 'Cache-Control': 'no-cache' });
+          return res.end(buf);
+        }
         if (pathname.startsWith('/player/')) {
           const rel = path.basename(pathname);
           return serveFile(res, path.join(PLAYER_DIR, rel));
@@ -253,11 +261,25 @@ export function createStudioRequestHandler(store, { authToken, sseClients = new 
         const body = await readBodyJson(req);
         const found = listBuiltinLessons().find((b) => b.key === body.key);
         if (!found) return sendJson(res, 404, { ok: false, error: '未找到对应精品课例' });
-        const existingId = store.findTopicId(found.lesson.topic, found.lesson.textbook, found.lesson.grade);
-        if (existingId && !body.forceNew) {
+        let lesson = found.lesson;
+        const find = variant => store.findTopicId(lesson.topic, lesson.textbook, lesson.grade, variant);
+        let existingId = find('');
+        if (existingId && (body.classroom || body.forceNew)) {
+          const data = store.getLesson(existingId, null, { preferDraft: true });
+          if (body.forceNew || data.isDraft || JSON.stringify(data.lesson) !== JSON.stringify(lesson)) {
+            let variant = '课堂示例';
+            if (body.forceNew) {
+              let n = 1;
+              while (find(variant)) variant = '课堂示例 ' + (++n);
+            }
+            lesson = { ...lesson, variant };
+            existingId = find(variant);
+          }
+        }
+        if (existingId) {
           return sendJson(res, 200, { ok: true, topicId: existingId, existed: true });
         }
-        const saved = store.saveVersion(existingId || null, found.lesson, {
+        const saved = store.saveVersion(null, lesson, {
           source: 'builtin',
           actor: '精品课例库',
           note: `导入精品课例《${found.lesson.topic}》`,
@@ -289,12 +311,13 @@ export function createStudioRequestHandler(store, { authToken, sseClients = new 
 
       if (req.method === 'POST' && sub === 'draft') {
         const body = await readBodyJson(req);
-        const r = store.saveDraft(topicId, body.lesson, { baseVersion: body.baseVersion });
+        const r = store.saveDraft(topicId, body.lesson, { baseVersion: body.baseVersion, expectedDraftUpdatedAt:body.draftUpdatedAt });
         return sendJson(res, 200, { ok: true, ...r });
       }
 
       if (req.method === 'DELETE' && sub === 'draft') {
-        store.discardDraft(topicId);
+        const body = await readBodyJson(req);
+        store.discardDraft(topicId, { expectedDraftUpdatedAt:body.draftUpdatedAt });
         return sendJson(res, 200, { ok: true });
       }
 
@@ -310,6 +333,7 @@ export function createStudioRequestHandler(store, { authToken, sseClients = new 
           note: body.note || '在 Studio 中手动保存',
           reason: body.note || '手动编辑教案/课件',
           baseVersion: body.baseVersion ?? null,
+          rejectIfDraft: true, expectedDraftUpdatedAt: body.draftUpdatedAt,
         });
         broadcast({ type: 'topic_updated', topicId: saved.topicId, version: saved.version });
         return sendJson(res, 200, { ok: true, ...saved, validation });
@@ -362,6 +386,9 @@ export function createStudioRequestHandler(store, { authToken, sseClients = new 
       const expMatch = sub.match(/^export\/(html|docx|print)$/);
       if (req.method === 'GET' && expMatch) {
         const format = expMatch[1];
+        if (format !== 'html' && urlObj.searchParams.get('audience') === 'student') {
+          return sendJson(res,400,{ok:false,error:'学生版仅支持 HTML，教案含教师资料。'});
+        }
         const verParam = urlObj.searchParams.get('version');
         const data = store.getLesson(topicId, verParam ? Number(verParam) : null, { preferDraft: false });
         const exportsDir = store.getExportsDir(topicId);
@@ -372,13 +399,14 @@ export function createStudioRequestHandler(store, { authToken, sseClients = new 
           const palette = urlObj.searchParams.get('palette') || 'obsidian';
           const accent = urlObj.searchParams.get('accent') || 'auto';
           const annotations = store.getAnnotations(topicId, data.version);
-          const html = buildStandaloneSlideHtml(data.lesson, { theme, palette, accent, annotations });
-          const outFile = path.join(exportsDir, `${safeName}-v${data.version}-课件.html`);
+          const audience = urlObj.searchParams.get('audience');
+          const html = buildStandaloneSlideHtml(data.lesson, { theme, palette, accent, annotations, audience });
+          const outFile = path.join(exportsDir, `${safeName}-v${data.version}-${audience === "student" ? "学生版" : "课件"}.html`);
           fs.writeFileSync(outFile, html, 'utf8');
           const buf = Buffer.from(html, 'utf8');
           res.writeHead(200, {
             'Content-Type': 'text/html; charset=utf-8',
-            'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(`${safeName}-v${data.version}-课件.html`)}`,
+            'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(`${safeName}-v${data.version}-${audience === "student" ? "学生版" : "课件"}.html`)}`,
             'Content-Length': buf.length,
           });
           res.end(buf);

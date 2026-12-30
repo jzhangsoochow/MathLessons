@@ -31,6 +31,19 @@ function RichList({ items = [], ordered }) {
   return <List className="rich-list">{items.map((item, i) => <li key={i}><RichText>{item}</RichText></li>)}</List>
 }
 
+function PlanningNotes({ plan }) {
+  if (!plan || (!plan.outline && !plan.flow?.length && !plan.decisions?.length && !plan.suggestions?.length)) return null
+  return (
+    <details className="planning-notes">
+      <summary>备课原意与讨论记录</summary>
+      {plan.outline && <p>{plan.outline}</p>}
+      {!plan.outline && plan.flow?.length > 0 && <RichList ordered items={plan.flow.map(row => row.stage)} />}
+      {plan.decisions?.length > 0 && <><h3>已确定</h3><RichList items={plan.decisions} /></>}
+      {plan.suggestions?.length > 0 && <><h3>待考虑</h3><RichList items={plan.suggestions} /></>}
+    </details>
+  )
+}
+
 function Process({ stages, onSlide }) {
   return (
     <div className="stage-list">
@@ -83,6 +96,7 @@ function PlanPreview({ lesson, onSlide }) {
         )}
       </PlanSection>
       <PlanSection name="process">
+        <PlanningNotes plan={lesson.planning} />
         <Process stages={design.process || []} onSlide={onSlide} />
       </PlanSection>
       <PlanSection name="textbook"><RichText as="p">{design.textbook}</RichText></PlanSection>
@@ -174,8 +188,8 @@ function PlanEditor({ design, onChange, disabled }) {
   )
 }
 
-function PlanStatus({ entry, draftStatus, onRetry }) {
-  if (draftStatus === "error") return <ErrorNotice onRetry={onRetry}>草稿保存失败</ErrorNotice>
+function PlanStatus({ entry, draftStatus, onRetry, onDownload }) {
+  if (draftStatus === "error") return <ErrorNotice onRetry={onRetry}>草稿保存失败 <Button size="sm" onClick={onDownload}>下载本地草稿</Button></ErrorNotice>
   if (draftStatus === "saving") return <span className="plan-status" role="status">正在保存草稿…</span>
   if (draftStatus === "saved") return <span className="plan-status" role="status"><BadgeCheck />草稿已保存</span>
 
@@ -272,7 +286,7 @@ export function LessonDesign({ studio, onSlide, onAction }) {
       )}
       <div className="plan-column">
         <Glass className="plan-toolbar" variant="regular">
-          <PlanStatus entry={entry} draftStatus={draftStatus} onRetry={studio.retryDraft} />
+          <PlanStatus entry={entry} draftStatus={draftStatus} onRetry={studio.retryDraft} onDownload={studio.downloadDraft} />
           {!entry.historical && (
             <div className="toolbar-actions">
               {entry.isDraft && (

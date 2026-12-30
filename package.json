@@ -17,6 +17,8 @@
     "doctor": "node ./bin/math-lesson-studio.mjs doctor",
     "vendor:katex": "node ./scripts/vendor-katex.mjs",
     "test": "node --test tests/*.test.mjs",
+    "check:slides": "node scripts/check-slides.mjs",
+    "examples": "node scripts/classroom-examples.mjs",
     "build:studio": "node scripts/build-studio.mjs"
   },
   "keywords": [

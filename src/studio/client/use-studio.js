@@ -1,3 +1,4 @@
+import { withSlides } from "../../core/teaching.mjs"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { initialTopic, openEvents, rememberTopic, request, topicPath } from "./api"
 
@@ -17,7 +18,7 @@ export function useStudio() {
   const topicRequest = useRef(0)
   const libraryRequest = useRef(0)
   const noticeTimer = useRef(0)
-  const draft = useRef({ timer: 0, next: null, inFlight: Promise.resolve() })
+  const draft = useRef({ timer: 0, next: null, timestamp: null, inFlight: Promise.resolve() })
   const inkWrites = useRef(new Map())
 
   const notify = useCallback((text, kind = "success") => {
@@ -50,6 +51,7 @@ export function useStudio() {
 
     const next = { ...data, topicId, historical: version !== null }
     active.current = next
+    draft.current.timestamp = data.draftUpdatedAt ?? null
     setEntry(next)
     toggleEditing(false)
     setDraftStatus(next.isDraft ? "saved" : "")
@@ -68,8 +70,8 @@ export function useStudio() {
     const write = previous.catch(() => {}).then(() =>
       request(topicPath(job.topicId, "/draft"), {
         method: "POST",
-        body: { lesson: job.lesson, baseVersion: job.baseVersion ?? job.version },
-      })
+        body: { lesson: job.lesson, baseVersion: job.baseVersion ?? job.version, draftUpdatedAt: queue.timestamp },
+      }).then(result=>{ queue.timestamp = result.updatedAt })
     )
     queue.inFlight = write
     try {
@@ -147,6 +149,27 @@ export function useStudio() {
     }
   }, [boot, loadTopic, notify, refreshLibrary])
 
+  // A lesson can be much larger than the browser's keepalive payload limit.
+  // Start pending writes when the tab is hidden and guard any unfinished work.
+  useEffect(()=>{
+    if (draftStatus !== "saving" && draftStatus !== "error") return
+    const onHide = ()=>{
+      if (document.hidden && draftStatus === "saving") {
+        flushDraft().catch(error=>notify("草稿保存失败 · "+error.message,"error"))
+      }
+    }
+    const onLeave = event=>{
+      event.preventDefault()
+      event.returnValue = true
+    }
+    document.addEventListener("visibilitychange",onHide)
+    window.addEventListener("beforeunload",onLeave)
+    return ()=>{
+      document.removeEventListener("visibilitychange",onHide)
+      window.removeEventListener("beforeunload",onLeave)
+    }
+  },[draftStatus,flushDraft,notify])
+
   function selectTopic(topicId, version = null) {
     return withBusy(async () => {
       await flushDraft()
@@ -157,7 +180,7 @@ export function useStudio() {
   function importTopic(key) {
     return withBusy(async () => {
       await flushDraft()
-      const result = await request("/api/topics/from-builtin", { method: "POST", body: { key } })
+      const result = await request("/api/topics/from-builtin", { method: "POST", body: { key, classroom: true } })
       await loadTopic(result.topicId)
       await refreshLibrary()
       notify(result.existed ? "已打开课题" : "课例已加入课题库")
@@ -186,10 +209,25 @@ export function useStudio() {
     queueLessonDraft({ ...previous.lesson, design })
   }
 
-  function updateSlides(slides) {
+  function updateSlides(slides, binding) {
     const previous = active.current
     if (!previous) return
-    queueLessonDraft({ ...previous.lesson, slides })
+    queueLessonDraft(withSlides(previous.lesson, slides, binding))
+  }
+
+  function updateProfile(profile) {
+    if (active.current) queueLessonDraft({ ...active.current.lesson, profile })
+  }
+
+  function downloadDraft() {
+    const lesson = active.current?.lesson
+    if (!lesson) return
+    const url = URL.createObjectURL(new Blob([JSON.stringify(lesson,null,2)],{type:"application/json"}))
+    const link = document.createElement("a")
+    link.href = url
+    link.download = lesson.topic.replace(/[<>:"/\\|?*]/g,"") + "-教师草稿.json"
+    link.click()
+    setTimeout(()=>URL.revokeObjectURL(url),30000)
   }
 
   function retryDraft() {
@@ -202,7 +240,7 @@ export function useStudio() {
       await flushDraft()
       const result = await request(topicPath(current.topicId, "/save"), {
         method: "POST",
-        body: { lesson: current.lesson, baseVersion: current.baseVersion ?? current.version, note },
+        body: { lesson: current.lesson, baseVersion: current.baseVersion ?? current.version, note, draftUpdatedAt: draft.current.timestamp },
       })
       await loadTopic(current.topicId)
       await refreshLibrary()
@@ -219,7 +257,7 @@ export function useStudio() {
       await queue.inFlight.catch(() => {})
       queue.next = null
       queue.inFlight = Promise.resolve()
-      await request(topicPath(topicId, "/draft"), { method: "DELETE" })
+      await request(topicPath(topicId, "/draft"), { method: "DELETE", body: { draftUpdatedAt:queue.timestamp } })
       await loadTopic(topicId)
       await refreshLibrary()
       notify("草稿已放弃")
@@ -235,7 +273,7 @@ export function useStudio() {
       })
       await loadTopic(topicId)
       await refreshLibrary()
-      notify("已恢复并保存为第 " + result.version + " 版")
+      notify("已恢复并保存为第 " + result.version + " 版" + (result.draftPreserved ? "，其他改动仍在草稿中" : ""))
     })
   }
 
@@ -267,7 +305,7 @@ export function useStudio() {
 
   return {
     library, entry, ready, loadError, connection, editing, draftStatus, busy, notice,
-    boot, selectTopic, importTopic, toggleEditing, updateDesign, updateSlides, commitDraft, discardDraft,
-    restoreVersion, pinVersion, saveAnnotations, retryDraft, notify,
+    boot, selectTopic, importTopic, toggleEditing, updateDesign, updateSlides, updateProfile, commitDraft, discardDraft,
+    restoreVersion, pinVersion, saveAnnotations, retryDraft, downloadDraft, notify,
   }
 }

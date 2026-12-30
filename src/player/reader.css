@@ -1,0 +1,87 @@
+/* Portrait student handouts. Fullscreen and landscape retain the classroom
+   stage. The exercise, drawing and graph controls are the same live nodes. */
+.mls-player .mls-bar .mls-chapter { display:none }
+.mls-player.is-reading { min-height:0; background:var(--paper) }
+.mls-player.is-reading .mls-viewport {
+  display:block; overflow:auto; overscroll-behavior:contain; padding:0;
+  min-height:0; scrollbar-width:thin; scroll-padding-block:12px;
+}
+.mls-player.is-reading .mls-stage-shell {
+  width:100%; height:auto; min-height:100%; background:var(--paper); border:none; box-shadow:none; border-radius:0;
+}
+.mls-player.is-reading .mls-slide-host,.mls-player.is-reading .mls-slide {
+  position:relative!important; inset:auto!important; min-height:inherit;
+}
+.mls-player.is-reading .mls-slide {
+  --body:17px; --small:16px; --mls-text-scale:1; --mls-math-scale:1;
+  background:var(--paper); font-size:17px; overflow-wrap:anywhere;
+}
+.mls-player.is-reading :is(.mls-ink-layer,.mls-ink-bar,.mls-page-tag,.mls-pnum,.mls-progress,.mls-unseen,.mls-mm-svg),
+.mls-player.is-reading .mls-bar [data-act="ink"] { display:none!important }
+.mls-player.is-reading .mls-bar { grid-template-columns:1fr; margin:0 6px max(6px,env(safe-area-inset-bottom)); gap:4px; padding:6px; border-radius:16px }
+.mls-player.is-reading .mls-bar-group { justify-content:center; gap:5px }
+.mls-player.is-reading .mls-bar .mls-chapter { display:block; width:42vw; max-width:300px; text-overflow:ellipsis }
+.mls-player.is-reading .mls-bar .mls-pbtn { font-size:14px; min-height:36px; padding-inline:9px }
+.mls-player.is-reading .mls-bar .mls-profile,
+.mls-player.is-reading .mls-bar [data-act="palette"] { display:none }
+.mls-player.is-reading .mls-slide .mls-slide-header {
+  height:auto; padding:20px 16px 14px; flex-wrap:wrap; gap:10px; align-items:start;
+}
+.mls-player.is-reading .mls-header-left { flex-direction:column; align-items:start; gap:6px; flex:1 1 auto; max-width:100% }
+.mls-player.is-reading .mls-slide .mls-slide-title { font-size:23px; padding:0; text-wrap:pretty }
+.mls-player.is-reading .mls-badge { white-space:normal }
+.mls-player.is-reading .mls-slide-body { padding:16px 16px 28px; display:block; overflow:visible }
+.mls-player.is-reading .mls-slide :is(.mls-title-grid,.mls-concept-grid,.mls-graph-layout,.mls-steps-layout,.mls-quiz-grid,.mls-summary-grid,.mls-lab,.mls-quiz-footer,.mls-mindmap) {
+  display:flex; flex-direction:column; gap:16px; min-width:0; height:auto; align-items:stretch;
+}
+.mls-player.is-reading .mls-slide :is(.mls-col,.mls-card,.mls-table-wrap,.mls-steps-list,.mls-qcard,.mls-quiz-wrap,.mls-quiz-grid,.mls-mm-branches,.mls-mindmap,.mls-hw-list,.mls-lab-panel,.mls-step-graph-slot) {
+  flex:none!important; height:auto; min-width:0; max-height:none; overflow:visible;
+}
+.mls-player.is-reading .mls-slide :is(.mls-card,.mls-qcard,.mls-mindmap) { padding:6px 0 }
+.mls-player.is-reading .mls-slide :is(.mls-steps-layout,.mls-concept-grid) :is(.mls-card-rose,.mls-card-accent) { padding:14px }
+.mls-player.is-reading .mls-slide .mls-card-accent { position:relative; text-align:left; align-items:stretch }
+.mls-player.is-reading .mls-slide .mls-card-body { font-size:17px }
+.mls-player.is-reading .mls-slide :is(.mls-math-display,.mls-step-body,.mls-board-line>div,.mls-table-box) { overflow-x:auto; min-width:0; max-width:100% }
+.mls-player.is-reading .mls-slide .mls-math:not(.mls-math-display) { font-size:1em }
+.mls-player.is-reading .mls-slide .mls-math-display { font-size:19px; padding-block:4px }
+.mls-player.is-reading .mls-title-grid { padding:30px 20px }
+.mls-player.is-reading .mls-title-hero { gap:20px; padding:0 0 12px }
+.mls-player.is-reading .mls-title-main { font-size:36px; line-height:1.4 }
+.mls-player.is-reading .mls-title-right .mls-obj-card { font-size:17px; padding:18px 0; min-height:0; gap:14px }
+.mls-player.is-reading .mls-slide .mls-graph-side { display:contents }
+.mls-player.is-reading .mls-graph-layout .mls-graph-task { order:-1; padding:0 }
+.mls-player.is-reading .mls-slide .mls-canvas-box { height:clamp(260px,73vw,400px); flex:none }
+.mls-player.is-reading .mls-slide .mls-graph-wrap { height:auto; flex:none }
+.mls-player.is-reading .mls-slide .mls-presets {display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr))}
+.mls-player.is-reading .mls-graph-toolbar { gap:4px; padding:6px }
+.mls-player.is-reading .mls-graph-toolbar .mls-gbtn { padding-inline:8px; min-height:35px }
+.mls-player.is-reading .mls-slide .mls-readout-grid { grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr)) }
+.mls-player.is-reading .mls-graph-legend { font-size:14px; gap:4px 10px }
+.mls-player.is-reading .mls-slide .mls-lab-field { height:clamp(270px,80vw,415px) }
+.mls-player.is-reading .mls-slide .mls-scratchpad { height:170px; flex:none }
+.mls-player.is-reading .mls-slide :is(.mls-steps-ctrl,.mls-ctrl-btns,.mls-scratch-head,.mls-table-ctrl) { gap:6px; flex-wrap:wrap }
+.mls-player.is-reading .mls-slide .mls-steps-layout .mls-steps-card .mls-pause { min-height:0; flex:none; padding:16px; font-size:17px }
+.mls-player.is-reading .mls-slide .mls-board-full { padding:0; gap:12px }
+.mls-player.is-reading .mls-slide .mls-board-title { font-size:18px }
+.mls-player.is-reading .mls-slide .mls-board-line { display:block; padding:9px 0; font-size:17px }
+.mls-player.is-reading .mls-slide .mls-board-line strong { display:block; margin-bottom:4px }
+.mls-player.is-reading .mls-slide .mls-quiz-wrap .mls-qstem { font-size:18px }
+.mls-player.is-reading .mls-slide .mls-quiz-wrap :is(.mls-opt,.mls-qexplain) { font-size:16px; padding:10px 12px }
+.mls-player.is-reading .mls-slide .mls-quiz-wrap .mls-opt { min-height:48px }
+.mls-player.is-reading .mls-qcard+.mls-qcard { padding-top:18px; border-top:1px solid var(--line) }
+.mls-player.is-reading .mls-quiz-footer { padding:10px; font-size:14px }
+.mls-player.is-reading .mls-quiz-actions { gap:4px; justify-content:space-between }
+.mls-player.is-reading .mls-quiz-actions .mls-gbtn { padding-inline:7px }
+.mls-player.is-reading .mls-mm-center { width:auto; font-size:19px; padding:12px }
+.mls-player.is-reading .mls-mm-branches { gap:10px }
+.mls-player.is-reading .mls-slide .mls-mm-branch { padding:4px 0; height:auto; flex:none }
+.mls-player.is-reading .mls-slide .mls-exit-task { font-size:18px }
+.mls-player .mls-cell-name { display:none }
+.mls-player.is-reading .mls-table-wrap .mls-table-box { overflow:visible; flex:none; border-radius:0 }
+.mls-player.is-reading .mls-slide :is(.mls-table,.mls-table tbody,.mls-table tr,.mls-table td) { display:block; width:100%; min-width:0 }
+.mls-player.is-reading .mls-slide .mls-table thead { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden }
+.mls-player.is-reading .mls-slide .mls-table tr.hidden-row { display:none }
+.mls-player.is-reading .mls-slide .mls-table tr { border-bottom:1px solid var(--line); padding-block:8px }
+.mls-player.is-reading .mls-slide .mls-table td { border:none; padding:6px 0; background:transparent; overflow-x:auto }
+.mls-player.is-reading .mls-slide .mls-cell-name { display:block; font-weight:600; color:var(--mls-accent); font-size:15px }
+.mls-player.is-reading .mls-table-wrap .mls-quiz-footer>div { flex-wrap:wrap }

@@ -16,6 +16,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { applySemanticOps, clone, DEFAULT_TEXTBOOK, normalizeLesson, slugifyTopic } from './schema.mjs';
 import { diffLessons, extractChangeRecordsFromDiff } from './diff.mjs';
+import { validateLesson } from './validator.mjs';
 
 export const DEFAULT_KEEP_VERSIONS = 5;
 const COALESCE_WINDOW_MS = 2 * 60 * 1000;
@@ -49,6 +50,19 @@ function readJsonSafe(filePath, fallback = null) {
   } catch {
     return fallback;
   }
+}
+
+function draftTimeAfter(previous) {
+  // A very fast second write must not accidentally reuse a draft token.
+  return new Date(Math.max(Date.now(), (Date.parse(previous) || 0) + 1)).toISOString();
+}
+
+function matchDraft(file, expected) {
+  const draft = readJsonSafe(file);
+  if (expected !== undefined && (draft?.updatedAt ?? null) !== expected) {
+    throw new Error('草稿冲突，其他窗口已修改当前课题。请保留本地改动并核对最新内容。');
+  }
+  return draft;
 }
 
 function sleepSync(ms) {
@@ -323,6 +337,9 @@ export class LessonStore {
       changes = null,
       pinned = false,
       keepVersions = null,
+      rejectIfDraft = false,
+      expectedDraftUpdatedAt,
+      carryDraft = null,
     } = {}
   ) {
     return this._withLock(() => {
@@ -337,6 +354,12 @@ export class LessonStore {
       ensureDir(path.join(dir, 'exports'));
 
       const existingMeta = readJsonSafe(path.join(dir, 'topic.json'));
+      if (existingMeta && rejectIfDraft) {
+        const draft = readJsonSafe(path.join(dir,'draft.json'));
+        if ((draft && draft.updatedAt !== expectedDraftUpdatedAt) || (!draft && expectedDraftUpdatedAt != null)) {
+          throw new Error('工作台草稿尚未合并或已变化。用 lesson_get 的 preferDraft 读取草稿，合并后用 lesson_save 同时传入 baseVersion 和 draftUpdatedAt。');
+        }
+      }
       if (existingMeta && baseVersion != null && Number(baseVersion) !== existingMeta.currentVersion) {
         throw new Error(
           `版本冲突：当前最新版本为 v${existingMeta.currentVersion}，你基于的 v${baseVersion} 已过期。请先读取最新版本后再修改。`
@@ -439,9 +462,14 @@ export class LessonStore {
       // Append change records (coalescing rapid same-path edits within 2 minutes)
       this._appendChanges(dir, nextNo, changeRecords);
 
-      // Clear draft once committed as a version
+      // A scoped restore can advance the baseline of a separate, unrelated
+      // draft. Do not commit or discard those edits with the restored page.
       const draftPath = path.join(dir, 'draft.json');
-      if (fs.existsSync(draftPath)) {
+      if (carryDraft) {
+        writeJsonAtomic(draftPath, {
+          baseVersion: nextNo, updatedAt: draftTimeAfter(expectedDraftUpdatedAt), lesson: normalizeLesson(carryDraft),
+        });
+      } else if (fs.existsSync(draftPath)) {
         try { fs.unlinkSync(draftPath); } catch { /* ignore */ }
       }
 
@@ -453,6 +481,7 @@ export class LessonStore {
         version: nextNo,
         summary,
         prunedVersions: prunedNos,
+        draftPreserved: !!carryDraft,
         retainedCount: meta.versions.filter((v) => !v.pruned).length,
         meta,
         lesson,
@@ -469,26 +498,35 @@ export class LessonStore {
       );
     }
     const { lesson, changes } = applySemanticOps(current.lesson, ops, { actor, reason });
+    const validation = validateLesson(lesson);
+    if (!validation.ok) {
+      throw Object.assign(new Error('修改未保存。' + validation.errors[0].message), { validation });
+    }
     return this.saveVersion(topicId, lesson, {
       source,
       actor,
       note: note || reason,
       reason,
       baseVersion: current.version,
+      rejectIfDraft: true,
       changes,
     });
   }
 
   /** Save Studio draft without consuming one of the 5 version slots. */
-  saveDraft(topicId, rawLesson, { baseVersion = null } = {}) {
+  saveDraft(topicId, rawLesson, { baseVersion = null, expectedDraftUpdatedAt } = {}) {
     return this._withLock(() => {
       const dir = this._topicDir(topicId);
       const meta = readJsonSafe(path.join(dir, 'topic.json'));
       if (!meta) throw new Error(`未找到课题 "${topicId}"`);
+      if (baseVersion != null && Number(baseVersion) !== meta.currentVersion) {
+        throw new Error('版本冲突，当前课题已更新。请先核对最新版本。');
+      }
       const lesson = normalizeLesson(rawLesson);
+      const previous = matchDraft(path.join(dir,'draft.json'), expectedDraftUpdatedAt);
       const draft = {
         baseVersion: baseVersion ?? meta.currentVersion,
-        updatedAt: new Date().toISOString(),
+        updatedAt: draftTimeAfter(previous?.updatedAt),
         lesson,
       };
       writeJsonAtomic(path.join(dir, 'draft.json'), draft);
@@ -497,12 +535,13 @@ export class LessonStore {
     });
   }
 
-  discardDraft(topicId) {
+  discardDraft(topicId, { expectedDraftUpdatedAt } = {}) {
     return this._withLock(() => {
       const dir = this._topicDir(topicId);
       const meta = readJsonSafe(path.join(dir, 'topic.json'));
       if (!meta) throw new Error(`未找到课题 "${topicId}"`);
       const draftPath = path.join(dir, 'draft.json');
+      matchDraft(draftPath, expectedDraftUpdatedAt);
       if (fs.existsSync(draftPath)) fs.unlinkSync(draftPath);
       this._upsertIndexEntry(meta);
       return { ok: true };
@@ -532,41 +571,53 @@ export class LessonStore {
     const target = this.getLesson(topicId, targetVersion);
     const current = this.getLesson(topicId);
 
-    let nextLesson;
-    let desc;
-    if (!scope || scope.kind === 'all') {
-      nextLesson = clone(target.lesson);
-      desc = `整版恢复自 v${targetVersion}`;
-    } else if (scope.kind === 'design') {
-      nextLesson = clone(current.lesson);
-      nextLesson.design = clone(target.lesson.design);
-      desc = `仅恢复教案部分（自 v${targetVersion}）`;
-    } else if (scope.kind === 'process') {
-      const st = target.lesson.design.process.find((p) => p.id === scope.id);
-      if (!st) throw new Error(`v${targetVersion} 中不存在教学环节 "${scope.id}"`);
-      nextLesson = clone(current.lesson);
-      const idx = nextLesson.design.process.findIndex((p) => p.id === scope.id);
-      if (idx >= 0) nextLesson.design.process[idx] = clone(st);
-      else nextLesson.design.process.push(clone(st));
-      desc = `恢复教学环节「${st.stage}」（自 v${targetVersion}）`;
-    } else if (scope.kind === 'slide') {
-      const sl = target.lesson.slides.find((s) => s.id === scope.id);
-      if (!sl) throw new Error(`v${targetVersion} 中不存在课件页 "${scope.id}"`);
-      nextLesson = clone(current.lesson);
-      const idx = nextLesson.slides.findIndex((s) => s.id === scope.id);
-      if (idx >= 0) nextLesson.slides[idx] = clone(sl);
-      else nextLesson.slides.push(clone(sl));
-      desc = `恢复课件页「${sl.title || sl.id}」（自 v${targetVersion}）`;
-    } else {
-      throw new Error(`不支持的恢复范围 "${scope.kind}"`);
+    const kind = scope?.kind || 'all';
+    const itemOf = lesson => {
+      if (kind === 'all') return lesson;
+      if (kind === 'design') return lesson.design;
+      if (kind === 'process') return lesson.design.process.find(p=>p.id === scope.id);
+      if (kind === 'slide') return lesson.slides.find(s=>s.id === scope.id);
+      throw new Error('不支持的恢复范围 ' + kind);
+    };
+    const item = itemOf(target.lesson);
+    if (!item) throw new Error('v' + targetVersion + ' 中不存在指定的环节或课件页 ' + scope.id);
+    const apply = original => {
+      if (kind === 'all') return clone(item);
+      const result = clone(original);
+      if (kind === 'design') result.design = clone(item);
+      else {
+        const items = kind === 'process' ? result.design.process : result.slides;
+        const i = items.findIndex(s=>s.id === scope.id);
+        if (i >= 0) items[i] = clone(item);
+        else items.push(clone(item));
+      }
+      return result;
+    };
+    const desc = ({
+      all: '整版恢复', design: '仅恢复教案部分',
+      process: '恢复教学环节「' + item.stage + '」', slide: '恢复课件页「' + (item.title || item.id) + '」',
+    })[kind] + '（自 v' + targetVersion + '）';
+    const nextLesson = apply(current.lesson);
+    const pending = this.getLesson(topicId, null, { preferDraft:true });
+    if (pending.isDraft && (kind === 'all' || pending.baseVersion !== current.version ||
+        JSON.stringify(itemOf(pending.lesson)) !== JSON.stringify(itemOf(current.lesson)))) {
+      throw new Error('要恢复的内容包含未提交的草稿。请先核对并保存草稿，再恢复历史内容。');
     }
-
+    const carryDraft = pending.isDraft ? apply(pending.lesson) : null;
+    // A past process may refer to a slide that has since been removed.
+    for (const candidate of [nextLesson, carryDraft].filter(Boolean)) {
+      const ids = new Set(candidate.slides.map(s=>s.id));
+      if (kind !== 'all' && candidate.design.process.some(s=>s.slideIds.some(id=>!ids.has(id)))) {
+        throw new Error('恢复后的教学环节引用了不存在的课件页。请先恢复所需页面，再恢复教学环节。');
+      }
+    }
     return this.saveVersion(topicId, nextLesson, {
       source: 'restore',
       actor,
       note: note || desc,
       reason: desc,
       baseVersion: current.version,
+      rejectIfDraft: true, expectedDraftUpdatedAt: pending.draftUpdatedAt, carryDraft,
     });
   }
 

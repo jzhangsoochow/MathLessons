@@ -121,10 +121,10 @@ function TopicLibrary({
                     onClick={() => onSelect(topic.id)}
                   >
                     <span className="topic-link-copy">
-                      <strong>{topic.topic}</strong>
+                      <strong title={topic.topic}>{topic.topic}</strong>
                       <span className="topic-link-meta">
                         <Badge variant="secondary" title={[topic.textbook, topic.grade].filter(Boolean).join(" · ")}>
-                          {topic.textbook || topic.grade}
+                          {topic.variant || topic.textbook || topic.grade}
                         </Badge>
                         <small>{topic.slideCount || 0} 页{topic.hasDraft ? " · 草稿" : ""}</small>
                       </span>
@@ -143,7 +143,7 @@ function TopicLibrary({
         {builtins.length > 0 && (
           <SidebarGroup className="builtin-group">
             <details open>
-              <summary><span>内置课例</span><span>{builtins.length} <ChevronDown aria-hidden="true" size={14} /></span></summary>
+              <summary><span>内置互动课例</span><span>{builtins.length} <ChevronDown aria-hidden="true" size={14} /></span></summary>
               <SidebarGroupContent>
                 <SidebarMenu>
                   {builtins.map((item) => (
@@ -152,6 +152,7 @@ function TopicLibrary({
                         className="builtin-link"
                         disabled={studio.busy}
                         onClick={() => onImport(item.key)}
+                        title="如有同名课题，单独打开课堂示例，保留原有备课"
                         aria-label={"打开课例 " + item.topic}
                       >
                         <span>{item.topic}</span><Plus aria-hidden="true" />
@@ -199,6 +200,7 @@ function ExportActions({ entry, appearance }) {
           icon={<ChevronDown aria-hidden="true" />}
           align="end"
           items={[
+            { label: "学生版 HTML", icon: <Presentation aria-hidden="true" />, onSelect: () => location.assign(exportUrl(entry, "html", appearance) + "&audience=student") },
             { label: "Word 教案", icon: <FileText aria-hidden="true" />, onSelect: () => location.assign(exportUrl(entry, "docx")) },
             { label: "打印 / PDF", icon: <Printer aria-hidden="true" />, onSelect: () => window.open(exportUrl(entry, "print"), "_blank", "noopener") },
           ]}
@@ -383,6 +385,9 @@ function Studio() {
   }, [])
 
   useEffect(() => { setPage(0) }, [entry?.topicId])
+  useEffect(() => {
+    if (entry && page >= entry.lesson.slides.length) setPage(Math.max(0, entry.lesson.slides.length - 1))
+  }, [entry, page])
 
   function switchView(next) {
     setView(next)
@@ -510,7 +515,7 @@ function Studio() {
                 />
                 <div className="workbench-title">
                   <div className="title-line">
-                    <h1 title={entry?.lesson.topic}>{entry?.lesson.topic || "备课工作台"}</h1>
+                    <h1 title={entry?.lesson.topic}>{entry ? [entry.lesson.topic,entry.lesson.variant].filter(Boolean).join(" · ") : "备课工作台"}</h1>
                     {entry && (
                       <Badge className="banner-version" variant="secondary">
                         {entry.historical ? "预览 · " : ""}v{entry.version}{entry.isDraft ? " · 草稿" : ""}

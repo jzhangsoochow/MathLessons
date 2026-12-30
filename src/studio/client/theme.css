@@ -30,6 +30,36 @@
   --radius-2xl: var(--r-2xl);
 }
 
+/* Teacher-only rehearsal and authoring controls */
+.tuner-head {flex-wrap:wrap}
+.tuner-head > h2 {flex:1 0 auto}
+.tuner-body {min-width:0;grid-template-columns:minmax(0,1fr)}
+.tuner-body .lg-select {min-width:0;width:100%;max-width:100%}
+.tuner-body .lg-select select {max-width:100%;text-overflow:ellipsis}
+.tuner-body .teaching-check {
+  display:flex;align-items:center;gap:8px;font-size:13px;line-height:1.6;
+  cursor:pointer;overflow-wrap:anywhere
+}
+.teaching-details, .planning-notes {min-width:0}
+.teaching-details summary, .planning-notes summary {
+  cursor:pointer;color:var(--foreground);font-weight:600;line-height:1.5;
+}
+.teaching-details summary {font-size:13px}
+.teaching-details > :not(summary), .teaching-details textarea {margin-top:8px}
+.planning-notes {margin-bottom:16px;font-size:14px;line-height:1.7}
+.planning-notes p {white-space:pre-wrap;overflow-wrap:anywhere;margin-top:12px}
+.rehearsal {font-size:13px;line-height:1.65;overflow-wrap:anywhere}
+.rehearsal h3 {font-weight:650;font-size:14px}
+.rehearsal h4 {color:var(--muted-foreground);font-size:12px;font-weight:600;margin-bottom:3px}
+.rehearsal .teaching-issue {margin-top:9px}
+.rehearsal .teaching-issue button {margin:0 6px 3px 0}
+.rehearsal .teaching-issue small {display:block;color:var(--muted-foreground);font-size:12px}
+.projection .player-mount .mls-player:not(:fullscreen) [data-act="teacher"] {display:none}
+@media (max-width: 720px) {
+  .projection-toolbar {gap:6px}
+  .projection-toolbar-right {margin-left:0}
+}
+
 /* ==========================================================================
    Obsidian Prism Optical Design Tokens
    4 Themes: Obsidian Dark / Warm Charcoal / Daylight Crystal / Warm Alabaster

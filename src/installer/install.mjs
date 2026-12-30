@@ -20,7 +20,7 @@ const AGENTS_END = '<!-- math-lesson-studio:end -->';
 const AGENTS_SNIPPET = `${AGENTS_START}
 ## 数学备课工坊（mathlesson MCP）
 当用户要求编写或修改高中数学教学设计、互动课件，或查看课题历史版本时，请优先阅读 \`math-lesson\` 技能并调用 \`mathlesson\` MCP 服务：
-1. 新建/备课：\`lesson_start\` → 补全人教A版（2024）教案与互动课件 → \`lesson_validate\`（直至零错误）→ \`lesson_save\` → \`open_studio\`。
+1. 备课先听完整思路，调用 \`lesson_start\`，原文放入 \`outline\`。教师主线优先，只在必要时提 1–3 个有原因和建议的问题，要求照做时不追问。核对分镜，\`lesson_validate\` 通过后新课 \`lesson_save\`，最后 \`open_studio\`。
 2. 修改：先 \`lesson_get\` 获取最新版本号与稳定 ID，再使用 \`lesson_update\` 语义局部修改并写明 \`reason\`。
 3. 历史/导出：使用 \`lesson_history\`、\`lesson_diff\`、\`lesson_restore\`、\`lesson_pin\`、\`lesson_export\`。
 ${AGENTS_END}`;

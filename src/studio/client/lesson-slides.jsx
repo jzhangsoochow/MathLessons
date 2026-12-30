@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from "react"
-import { BadgeCheck, Maximize, Save, SlidersHorizontal, Trash2 } from "lucide-react"
+import { BadgeCheck, ListChecks, Maximize, Presentation, Save, SlidersHorizontal, Trash2 } from "lucide-react"
 import { Button, Glass } from "glisse"
 import { tryCompileExpr } from "../../core/expr.mjs"
 import { RichText } from "./common"
 import { GlassList } from "./glass-list"
 import { SlideTuner } from "./slide-tuner"
+import { Rehearsal } from "./teaching-panel"
+import { createActivity } from "../../core/activities.mjs"
 
 const typeLabels = {
-  title: "封面", concept: "概念", graph: "图象", steps: "推导", quiz: "练习", table: "表格", summary: "小结",
+  title: "封面", concept: "概念", graph: "图象", steps: "推导", quiz: "练习", table: "表格", summary: "小结", lab:"实验",
 }
 
 const thumbnailColumns = {
@@ -118,6 +120,7 @@ function SlideThumbnail({ slide, index, theme, palette, accent }) {
 export function LessonSlides({ studio, entry, page, onPage, saveAnnotations, appearance, onAction }) {
   const { theme, palette, accent, selectTheme } = appearance
   const [tuning, setTuning] = useState(false)
+  const [checking, setChecking] = useState(false)
   const mount = useRef(null)
   const player = useRef(null)
   const initialLesson = useRef(entry.lesson)
@@ -128,7 +131,8 @@ export function LessonSlides({ studio, entry, page, onPage, saveAnnotations, app
   const activeSlide = slides[page] || slides[0]
 
   useEffect(() => {
-    if (historical) setTuning(false)
+    setTuning(false)
+    setChecking(false)
   }, [historical, topicId])
 
   useEffect(() => {
@@ -183,6 +187,32 @@ export function LessonSlides({ studio, entry, page, onPage, saveAnnotations, app
     studio.updateSlides(nextSlides)
   }
 
+  function insertActivity(key) {
+    if (historical || studio.busy) return
+    let id = key, number = 1
+    while (slides.some(s=>s.id===id)) id = key + (++number)
+    const activity = { ...createActivity(key,id), optional:true, activity:key }
+    const updated = [...slides]
+    updated.splice(page+1,0,activity)
+    const stageIds = lesson.design.process.filter(st=>st.slideIds.includes(activeSlide.id)).map(st=>st.id)
+    studio.updateSlides(updated, { slideId:id, stageIds })
+    onPage(page+1)
+    studio.notify("已插入机动页，可在授课设置中加入常规放映")
+  }
+
+  function removeActivity() {
+    if (historical || studio.busy || !activeSlide.activity || slides.length <= 1) return
+    onAction({
+      title:"移除此活动页",
+      description:"从草稿中移除「" + activeSlide.title + "」，已保存的历史版本仍保留原内容。",
+      destructive:true, label:"移除",
+      run:async ()=>{
+        studio.updateSlides(slides.filter(s=>s.id!==activeSlide.id))
+        onPage(Math.max(0,page-1))
+      },
+    })
+  }
+
   function moveActiveSlide(delta) {
     if (historical) return
     const target = page + delta
@@ -195,15 +225,26 @@ export function LessonSlides({ studio, entry, page, onPage, saveAnnotations, app
   }
 
   return (
-    <div className="slides-layout" data-tuning={tuning ? "true" : undefined}>
+    <div className="slides-layout" data-tuning={tuning || checking ? "true" : undefined}>
       <Glass className="projection" variant="regular" role="region" aria-label="课件预览">
         <div className="projection-toolbar">
           <div className="projection-toolbar-left">
             <span className="projection-position">第 {page + 1} / {slides.length} 页</span>
+            {studio.draftStatus === "error" && <>
+              <Button size="sm" onClick={studio.retryDraft}>重试保存</Button>
+              <Button size="sm" onClick={studio.downloadDraft}>下载本地草稿</Button>
+            </>}
             {studio.draftStatus === "saving" && <span className="plan-status" role="status">正在保存草稿…</span>}
             {studio.draftStatus === "saved" && <span className="plan-status" role="status"><BadgeCheck />草稿已保存</span>}
           </div>
           <div className="projection-toolbar-right">
+            <Button size="sm" className="glass-workspace-action" aria-pressed={checking} icon={<ListChecks aria-hidden="true" />}
+              onClick={() => {setTuning(false);setChecking(open=>!open)}}>
+              {checking ? "返回目录" : "放映检查"}
+            </Button>
+            <Button size="sm" className="glass-workspace-action" icon={<Presentation aria-hidden="true" />} onClick={()=>player.current?.openTeacher()}>
+              教师视图
+            </Button>
             {!historical && entry.isDraft && (
               <Button
                 size="sm"
@@ -227,7 +268,7 @@ export function LessonSlides({ studio, entry, page, onPage, saveAnnotations, app
                 icon={<SlidersHorizontal aria-hidden="true" />}
                 aria-pressed={tuning}
                 disabled={studio.busy}
-                onClick={() => setTuning((open) => !open)}
+                onClick={() => {setChecking(false);setTuning(open => !open)}}
               >
                 {tuning ? "完成微调" : "微调课件"}
               </Button>
@@ -257,9 +298,16 @@ export function LessonSlides({ studio, entry, page, onPage, saveAnnotations, app
         <div className="player-mount" ref={mount} />
       </Glass>
 
-      {tuning && !historical ? (
+      {checking ? (
+        <Rehearsal lesson={lesson} player={player} page={page} onPage={onPage} onClose={()=>setChecking(false)} />
+      ) : tuning && !historical ? (
         <SlideTuner
+          lesson={lesson}
           slide={activeSlide}
+          onProfile={studio.updateProfile}
+          onInsert={insertActivity}
+          onRemove={removeActivity}
+          onBind={stageIds=>studio.updateSlides(slides,{slideId:activeSlide.id,stageIds})}
           page={page}
           total={slides.length}
           disabled={studio.busy}
@@ -286,7 +334,7 @@ export function LessonSlides({ studio, entry, page, onPage, saveAnnotations, app
                     onClick={() => onPage(index)}
                   >
                     <SlideThumbnail slide={slide} index={index} theme={theme} palette={palette} accent={accent} />
-                    <span className="slide-link-copy"><RichText>{title}</RichText><small>{type}</small></span>
+                    <span className="slide-link-copy"><RichText>{title}</RichText><small>{type}{slide.optional && " · 机动"}</small></span>
                   </button>
                 </li>
               )

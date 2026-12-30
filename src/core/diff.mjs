@@ -43,6 +43,12 @@ function diffSlideFields(a, b) {
     literacy: '核心素养',
     center: '中心主题',
     style: '版式微调',
+    cue: '教师提示',
+    mode: '课堂练习模式',
+    exit: '离堂题',
+    progressive: '逐步揭示',
+    optional: '机动页',
+    lab: '数学实验',
   };
   for (const k of keys) {
     if (k === 'id') continue;
@@ -58,7 +64,7 @@ export function diffLessons(lessonA, lessonB) {
   const b = normalizeLesson(lessonB);
 
   const metaChanges = [];
-  for (const field of ['topic', 'textbook', 'grade', 'chapter', 'type', 'duration', 'variant', 'notes']) {
+  for (const field of ['topic', 'textbook', 'grade', 'chapter', 'type', 'duration', 'variant', 'notes', 'planning', 'profile']) {
     if (!deepEqual(a[field], b[field])) {
       metaChanges.push({ field, before: a[field], after: b[field] });
     }
